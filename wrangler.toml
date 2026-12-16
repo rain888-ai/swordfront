@@ -1,0 +1,11 @@
+name = "swordfront"
+compatibility_date = "2026-03-01"
+pages_build_output_dir = "."
+
+# Bind your Cloudflare D1 database here after running:
+#   npx wrangler d1 create swordfront-db
+#   npx wrangler d1 execute swordfront-db --remote --file=./schema.sql
+[[d1_databases]]
+binding = "DB"
+database_name = "swordfront-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

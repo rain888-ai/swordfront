@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN" translate="no" class="notranslate">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="google" content="notranslate" />
+  <meta name="theme-color" content="#081426" />
+  <meta name="description" content="《剑阵天门 · SWORDFRONT》3D 国风赛博仙侠御剑肉鸽射击网页小游戏 · 作者 RainG (@RainG999)" />
+  <meta property="og:title" content="剑阵天门 · SWORDFRONT — 3D 御剑肉鸽网页游戏" />
+  <meta property="og:description" content="点开即玩！御使 36 柄周天飞剑闯九霄云栈，斩魔尊、抽突破、冲全服剑榜！(@RainG999)" />
+  <meta property="og:image" content="./assets/cover.jpg" />
+  <title>剑阵天门 · SWORDFRONT</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1b32'/%3E%3Cpath d='M32 6l9 15-4 25h-10l-4-25z' fill='%233ef0e0'/%3E%3Cpath d='M32 6l5 15-2 25h-6l-2-25z' fill='%23ffffff' opacity='.55'/%3E%3Cpath d='M18 44h28l-4 6H22z' fill='%23ffd24a'/%3E%3Crect x='29' y='50' width='6' height='9' rx='2' fill='%23f2a922'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Inline SVG Sprite Sheet (Zero Emojis) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="ico-star" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 2.2l2.9 6.1 6.7.9-4.9 4.7 1.2 6.7L12 17.4 6.1 20.6l1.2-6.7-4.9-4.7 6.7-.9z"/>
+    </symbol>
+    <symbol id="ico-edit" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+    </symbol>
+    <symbol id="ico-book" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v17H6.5A2.5 2.5 0 0 0 4 22V5.5zm16 0A2.5 2.5 0 0 0 17.5 3H13v17h4.5a2.5 2.5 0 0 1 2.5 2v-16.5z"/>
+    </symbol>
+    <symbol id="ico-sound-on" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+    </symbol>
+    <symbol id="ico-sound-off" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.796 8.796 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+    </symbol>
+    <symbol id="ico-gear" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/>
+    </symbol>
+    <symbol id="ico-trophy" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0 0 11 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 0 0 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/>
+    </symbol>
+    <symbol id="ico-pause" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M6 5h4v14H6zm8 0h4v14h-4z"/>
+    </symbol>
+    <symbol id="ico-close" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M18.3 5.71L12 12l6.3 6.29-1.41 1.42L10.59 13.4 4.29 19.71 2.88 18.3 9.17 12 2.88 5.71 4.29 4.29 10.59 10.6l6.3-6.31z"/>
+    </symbol>
+    <symbol id="ico-shield" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+    </symbol>
+    <symbol id="ico-sword-ult" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M12 1.5l3.6 5.8-1.4 9.7H9.8L8.4 7.3 12 1.5zm-6.5 16h13l-1.8 2.4H7.3L5.5 17.5zm5.1 3.1h2.8v2.4h-2.8v-2.4zM4 9.5l2.8 1.5-.9 1.7L3.1 11.2 4 9.5zm16 0l.9 1.7-2.8 1.5-.9-1.7L20 9.5z"/>
+    </symbol>
+    <symbol id="ico-arrows" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M7.4 7.4L6 6l-6 6 6 6 1.4-1.4L3.8 13h16.4l-3.6 3.6L18 18l6-6-6-6-1.4 1.4L20.2 11H3.8z"/>
+    </symbol>
+    <symbol id="ico-chevrons" viewBox="0 0 24 24">
+      <path fill="currentColor" d="M5.5 5.5L12 12l-6.5 6.5-1.8-1.8L8.4 12 3.7 7.3l1.8-1.8zm7 0L19 12l-6.5 6.5-1.8-1.8L15.4 12l-4.7-4.7 1.8-1.8z"/>
+    </symbol>
+  </svg>
+
+  <main id="app" data-screen="entry">
+    <!-- Layer 1: Cover Hangar Backdrop + Atmospheric Spirit Particles -->
+    <div id="hangar" aria-hidden="true">
+      <img id="coverImg" src="./assets/cover.jpg" alt="" />
+      <div class="hangar-scrim"></div>
+      <div id="cinders"></div>
+    </div>
+
+    <!-- Layer 2: 3D Three.js Battlefield + Radial Vignette + 2D Ink Overlay -->
+    <canvas id="world"></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+    <canvas id="ink"></canvas>
+
+    <!-- Layer 3A: Landing Screen (#entry) -->
+    <section id="entry" class="screen active">
+      <!-- Top Bar -->
+      <header class="entry-top">
+        <div class="profile-pill chamfer-sm">
+          <div class="profile-avatar">
+            <img id="profileThumb" src="./assets/emblem.jpg" alt="剑主" />
+          </div>
+          <div class="profile-meta">
+            <label class="nick-row" for="nickInput">
+              <input id="nickInput" type="text" maxlength="12" placeholder="输入道号" autocomplete="off" spellcheck="false" />
+              <svg class="ico-xs"><use href="#ico-edit"></use></svg>
+            </label>
+            <div class="jade-row">
+              <svg class="ico-xs gold"><use href="#ico-star"></use></svg>
+              <span id="entryJadeText">0 仙玉</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="top-tools">
+          <button id="btnRankTop" class="tool-btn chamfer-xs" type="button">
+            <svg class="ico-sm gold"><use href="#ico-trophy"></use></svg>
+            <span>剑榜</span>
+          </button>
+          <button id="btnGuide" class="tool-btn chamfer-xs" type="button">
+            <svg class="ico-sm"><use href="#ico-book"></use></svg>
+            <span>玩法</span>
+          </button>
+          <button id="btnCatalogTop" class="tool-btn chamfer-xs" type="button">
+            <svg class="ico-sm"><use href="#ico-sword-ult"></use></svg>
+            <span>万剑图鉴</span>
+          </button>
+          <button id="btnEntryAudio" class="tool-btn icon-only chamfer-xs" type="button" aria-label="音效开关">
+            <svg class="ico-sm"><use id="entryAudioUse" href="#ico-sound-on"></use></svg>
+          </button>
+          <button id="btnEntrySettings" class="tool-btn icon-only chamfer-xs" type="button" aria-label="设置">
+            <svg class="ico-sm"><use href="#ico-gear"></use></svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Left Lockup + Right Leaderboard -->
+      <div class="entry-body">
+        <div class="hero-lockup">
+          <div class="eyebrow-row">
+            <span class="eyebrow-rule"></span>
+            <span class="eyebrow-en">SWORDFRONT · NINE HEAVENS</span>
+          </div>
+
+          <h1 class="game-logo" aria-label="剑阵天门">
+            <span class="logo-ice" data-text="剑阵">剑阵</span><span class="logo-gold" data-text="天门">天门</span>
+          </h1>
+
+          <div class="creator-pill">
+            <img class="creator-avatar" src="./assets/emblem.jpg" alt="RainG999" />
+            <span class="creator-label">作者 <strong>RainG</strong></span>
+            <span class="creator-sep">·</span>
+            <span class="creator-handle">@RainG999</span>
+          </div>
+
+          <div class="cta-stack">
+            <div class="mode-ribbon chamfer-xs">无尽天门 · 单骑御剑</div>
+            <button id="btnStartGame" class="cta-start chamfer-lg" type="button">
+              <span class="cta-shine" aria-hidden="true"></span>
+              <span class="cta-text">开始御剑</span>
+              <svg class="cta-arrow"><use href="#ico-chevrons"></use></svg>
+            </button>
+          </div>
+
+          <div class="sub-cards">
+            <button id="btnRecords" class="nav-card chamfer-md" type="button">
+              <img id="thumbRecords" class="nav-thumb" src="./assets/emblem.jpg" alt="" />
+              <div class="nav-card-copy">
+                <span class="nav-card-title">斩妖记录</span>
+                <span id="recordsSubText" class="nav-card-sub">最高 0 分</span>
+              </div>
+            </button>
+            <button id="btnUpgrades" class="nav-card chamfer-md" type="button">
+              <img id="thumbUpgrades" class="nav-thumb" src="./assets/emblem.jpg" alt="" />
+              <div class="nav-card-copy">
+                <span class="nav-card-title">宗门强化</span>
+                <span id="upgradesSubText" class="nav-card-sub">永久剑诀加成</span>
+              </div>
+            </button>
+          </div>
+
+          <div class="control-tip">
+            <svg class="ico-sm gold"><use href="#ico-arrows"></use></svg>
+            <span>左右拖动或 A / D 御剑横移 · 自动凝剑齐射 · Space 剑罚</span>
+          </div>
+        </div>
+
+        <!-- Right Leaderboard Card -->
+        <aside class="rank-panel chamfer-md" aria-label="剑榜排行">
+          <div class="rank-head">
+            <div class="rank-title-wrap">
+              <svg class="ico-md gold"><use href="#ico-trophy"></use></svg>
+              <h2>剑榜排行</h2>
+            </div>
+            <span id="entryRankStatusTag" class="rank-tag local">本机快照</span>
+          </div>
+          <div id="entryRankPending" class="rank-pending hidden"></div>
+          <ol id="entryRankList" class="rank-list"></ol>
+          <button id="btnOpenRankModal" class="rank-foot" type="button">
+            <span id="rankFootText">查看全服 50 强与本周剑榜</span>
+            <svg class="ico-xs"><use href="#ico-chevrons"></use></svg>
+          </button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Layer 3B: Ultra-Clean Minimal Battle HUD (#match) -->
+    <section id="match" class="screen">
+      <!-- Top HUD Row -->
+      <div class="hud-top">
+        <!-- Top-Left: Single Slim Unified Vitality + Sword Array Capsule -->
+        <div class="hud-left">
+          <div id="cmdPlate" class="cmd-plate minimal-plate chamfer-sm">
+            <div class="cmd-avatar">
+              <img id="hudCmdThumb" src="./assets/emblem.jpg" alt="" />
+            </div>
+            <div class="cmd-bars">
+              <div class="hp-track">
+                <div id="hpTrail" class="hp-trail"></div>
+                <div id="lifeBar" class="hp-fill"></div>
+                <span id="hpText" class="hp-label">120 / 120</span>
+              </div>
+              <div class="cmd-meta-inline">
+                <span id="swordCountText" class="sword-pill-txt">5 柄</span>
+                <span id="arrayTierName" class="tier-inline-txt">凡铁阵</span>
+                <div id="armorPips" class="armor-pips mini-pips"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="comboBox" class="combo-box hidden">
+            <div class="combo-row">
+              <span id="comboNum" class="combo-num">12</span>
+              <span class="combo-unit">连斩</span>
+              <span id="comboMult" class="combo-mult">×1.25</span>
+            </div>
+            <div class="combo-bar-track">
+              <div id="comboBar" class="combo-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Center: Ultra-Slim Distance & Overclock Pill (or Boss Bar during Boss Fight!) -->
+        <div class="hud-center">
+          <div id="stageCrest" class="stage-crest minimal-crest chamfer-sm">
+            <div class="crest-compact-row">
+              <span id="distText" class="crest-dist">0 m</span>
+              <span class="dot-sep">·</span>
+              <span id="stageNameText" class="crest-stage">九霄云栈</span>
+              <span id="killCycleText" class="crest-cycle">0/30</span>
+            </div>
+            <div class="cycle-bar-slim"><div id="killCycleFill"></div></div>
+          </div>
+
+          <!-- Contextual Dual-Lane Warning Pills (100% Hidden when lanes are safe!) -->
+          <div id="laneWarnRow" class="lane-warn-row hidden">
+            <span id="laneLeftBox" class="lane-warn-chip hidden">左路预警 <strong id="laneLeftText">0/10</strong></span>
+            <span id="laneRightBox" class="lane-warn-chip hidden">右路预警 <strong id="laneRightText">0/10</strong></span>
+          </div>
+
+          <!-- Boss Segmented HP Bar (replaces #stageCrest cleanly during Boss fights) -->
+          <div id="bossHud" class="boss-hud chamfer-xs hidden">
+            <img id="bossThumbImg" class="boss-hud-avatar" src="./assets/emblem.jpg" alt="" />
+            <div class="boss-hud-main">
+              <div class="boss-hud-head">
+                <span id="bossNameText">巨阙魔尊</span>
+                <span id="bossShieldTag" class="boss-shield-tag">灵盾 1</span>
+                <span id="bossPctText" class="boss-pct">100%</span>
+              </div>
+              <div id="bossSegTrack" class="boss-seg-track">
+                <div id="bossHpFill" class="boss-hp-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-Right: Minimal Score + Pause (Detailed stats live cleanly in Pause menu!) -->
+        <div class="hud-right">
+          <div class="score-row">
+            <div id="hudScoreBox" class="score-box minimal-score chamfer-xs" data-sync="local">
+              <span id="scoreText" class="score-val">0</span>
+              <span class="score-unit">分</span>
+            </div>
+            <button id="btnHudAudio" class="hud-icon-btn chamfer-xs" type="button" aria-label="静音切换">
+              <svg class="ico-sm"><use id="hudAudioUse" href="#ico-sound-on"></use></svg>
+            </button>
+            <button id="btnPause" class="hud-icon-btn chamfer-xs" type="button" aria-label="暂停">
+              <svg class="ico-sm"><use href="#ico-pause"></use></svg>
+            </button>
+          </div>
+
+          <div id="toastStack" class="toast-stack"></div>
+        </div>
+      </div>
+
+      <!-- Bottom HUD Row -->
+      <div class="hud-bottom">
+        <!-- Bottom-Left: Compact Single-Row Active Sword Pill -->
+        <div class="loadout-wrap">
+          <div id="rig" class="rig-tray compact-rig"></div>
+        </div>
+
+        <!-- Bottom-Center: Strictly Contextual Urgent Callout (HIDDEN during normal play!) -->
+        <div id="hintBanner" class="hint-banner chamfer-xs hidden">
+          <span id="hintText"></span>
+        </div>
+
+        <!-- Bottom-Right: Sleek Circular Ultimate Button -->
+        <button id="btnUltimate" class="ult-btn compact-ult ready" type="button" aria-label="九霄剑罚 (Space)">
+          <div id="ultRing" class="ult-ring"></div>
+          <div class="ult-inner">
+            <svg class="ult-ico"><use href="#ico-sword-ult"></use></svg>
+            <span id="ultPctText" class="ult-pct">就绪</span>
+          </div>
+          <span class="ult-caption">剑罚</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Layer 4: Modal System -->
+    <div id="modalRoot" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <!-- 1. 宗门强化 (Permanent Upgrades) -->
+      <div id="modalUpgrades" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div id="upgEyebrow" class="modal-eyebrow">永久生效 / 已历练 0 局</div>
+            <h2 class="modal-title">宗门强化</h2>
+          </div>
+          <button class="modal-close chamfer-xs" data-close-modal type="button" aria-label="关闭">
+            <svg class="ico-sm"><use href="#ico-close"></use></svg>
+          </button>
+        </div>
+        <div class="jade-banner chamfer-xs">
+          <div class="jade-banner-left">
+            <svg class="ico-sm gold"><use href="#ico-star"></use></svg>
+            <strong id="upgJadeCount">0 仙玉</strong>
+          </div>
+          <span id="upgTotalEarned" class="jade-banner-right">累计获得 0 · 下一局即刻生效</span>
+        </div>
+        <div id="upgradeList" class="upgrade-list"></div>
+        <p class="modal-footnote">破门悟剑、斩灭妖群与击败魔尊均可凝练仙玉；仙玉亦可在首领秘匣中换一批突破剑诀。</p>
+        <div class="modal-actions">
+          <button class="btn-gold chamfer-md" data-close-modal type="button">
+            <span>返回天门</span>
+            <svg class="ico-xs"><use href="#ico-chevrons"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. 斩妖记录 (Combat Records) -->
+      <div id="modalRecords" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">剑道生涯总览</div>
+            <h2 class="modal-title">斩妖记录</h2>
+          </div>
+          <button class="modal-close chamfer-xs" data-close-modal type="button" aria-label="关闭">
+            <svg class="ico-sm"><use href="#ico-close"></use></svg>
+          </button>
+        </div>
+        <div id="recordsGrid" class="stats-grid"></div>
+        <div class="sub-section-head">最近御剑战绩</div>
+        <div id="recentRunsList" class="recent-runs"></div>
+        <div class="modal-actions dual">
+          <button id="btnRecordsToCatalog" class="btn-navy chamfer-md" type="button">
+            <span>万剑图鉴 (30)</span>
+          </button>
+          <button class="btn-gold chamfer-md" data-close-modal type="button">
+            <span>返回天门</span>
+            <svg class="ico-xs"><use href="#ico-chevrons"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3. 万剑图鉴 (30-Item Interactive 3D Turntable Encyclopedia) -->
+      <div id="modalCatalog" class="modal-card modal-wide chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div id="catalogEyebrow" class="modal-eyebrow">已收录 30 / 30 件仙道法器</div>
+            <h2 class="modal-title">万剑图鉴</h2>
+          </div>
+          <button class="modal-close chamfer-xs" data-close-modal type="button" aria-label="关闭">
+            <svg class="ico-sm"><use href="#ico-close"></use></svg>
+          </button>
+        </div>
+        <div id="catalogTabs" class="tab-bar"></div>
+        <div class="catalog-layout">
+          <div id="catalogGrid" class="catalog-grid"></div>
+          <div class="catalog-inspector chamfer-md">
+            <div id="turntableBox" class="turntable-box">
+              <canvas id="turntableCanvas" width="320" height="240"></canvas>
+              <span class="drag-hint">↔ 拖动 360° 旋转赏剑</span>
+            </div>
+            <div class="inspector-meta">
+              <div class="inspector-title-row">
+                <h3 id="inspName">青冥本命剑</h3>
+                <span id="inspTag" class="insp-tag">主剑诀</span>
+              </div>
+              <p id="inspDesc" class="insp-desc"></p>
+              <div id="inspStats" class="insp-stats"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. 剑榜排行 (Full Top-50 Synced Leaderboard) -->
+      <div id="modalRank" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div id="rankModalEyebrow" class="modal-eyebrow">全服实时战榜 · 同分并列</div>
+            <h2 id="rankModalTitle" class="modal-title">天门总榜</h2>
+          </div>
+          <button class="modal-close chamfer-xs" data-close-modal type="button" aria-label="关闭">
+            <svg class="ico-sm"><use href="#ico-close"></use></svg>
+          </button>
+        </div>
+        <div class="rank-tabs-bar">
+          <div id="rankTabs" class="tab-bar">
+            <button class="tab-btn active" data-rank-tab="all" type="button">天门总榜</button>
+            <button class="tab-btn" data-rank-tab="weekly" type="button">本周剑榜</button>
+            <button class="tab-btn" data-rank-tab="local" type="button">本机战绩</button>
+          </div>
+          <button id="btnShareTop10" class="btn-mini-cyan chamfer-xs" type="button">分享前十</button>
+        </div>
+        <div id="rankMeBanner" class="rank-me-banner chamfer-xs">
+          <div class="rank-me-left">
+            <div id="rankMeTitle" class="rank-me-title">我的排位 · 读取中...</div>
+            <div id="rankMeSub" class="rank-me-sub">开局分段核验，打出高分即可冲击九霄十强</div>
+          </div>
+          <button id="btnRankClaimNick" class="btn-mini-cyan chamfer-xs hidden" type="button">填写道号</button>
+        </div>
+        <ol id="fullRankList" class="rank-list modal-rank-list"></ol>
+        <div id="rankSyncFoot" class="rank-sync-foot">每周一 00:00 (北京时间) 刷新周榜 · 开局分段防篡改核验</div>
+        <div class="modal-actions triple">
+          <button id="btnRankEditNick" class="btn-navy chamfer-md" type="button">修改道号</button>
+          <button id="btnRankRefresh" class="btn-navy chamfer-md" type="button">刷新榜单</button>
+          <button class="btn-gold chamfer-md" data-close-modal type="button">
+            <span>返回天门</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 5. 无尽玩法 (How to Play Guide) -->
+      <div id="modalGuide" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">剑道法则 · 三息上手</div>
+            <h2 class="modal-title">无尽天门玩法</h2>
+          </div>
+          <button class="modal-close chamfer-xs" data-close-modal type="button" aria-label="关闭">
+            <svg class="ico-sm"><use href="#ico-close"></use></svg>
+          </button>
+        </div>
+        <div class="guide-grid">
+          <div class="guide-item chamfer-xs">
+            <strong>01 · 周天剑阵与红门逆转</strong>
+            <p>左右拖动或按 A/D 御剑横移，剑阵自动齐射。穿过青色天门可增殖飞剑（上限 36 柄，每满 10 柄剑阵晋阶）；提前射击红色凶门可将其逆转为增益吉门！</p>
+          </div>
+          <div class="guide-item chamfer-xs">
+            <strong>02 · 同诀升阶 · 异诀融合</strong>
+            <p>拾取相同主剑诀可提升品阶与剑威；拾取不同主剑诀将直接「异诀融合」，同时倾泻扇剑、紫霄雷脉、太极剑轮等多重剑气！</p>
+          </div>
+          <div class="guide-item chamfer-xs">
+            <strong>03 · 极限御剑与双路防线</strong>
+            <p>脚下金色圆心即受击核心。地面出现红区预警时，在最后 0.48 秒横移出界可触发「极限御剑」子弹时间与高额加分；注意拦截漏网妖物防止左右路失守。</p>
+          </div>
+          <div class="guide-item chamfer-xs">
+            <strong>04 · 九霄剑罚与魔尊秘匣</strong>
+            <p>按 Space 或点击右下角释放「九霄剑罚」，双道天雷清场并降下天罚巨剑护体。每推进 550 米迎战护盾魔尊，破盾斩首后开启三选一突破秘匣！</p>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-gold chamfer-md" data-close-modal type="button">
+            <span>领悟剑意</span>
+            <svg class="ico-xs"><use href="#ico-chevrons"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 6. 作战设置 (Settings with Smooth Sliders & Auto-Aim Toggle) -->
+      <div id="modalSettings" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">OPTIONS · 操控 / 画质 / 音律</div>
+            <h2 class="modal-title">御剑设置</h2>
+          </div>
+          <button class="modal-close chamfer-xs" data-close-modal type="button" aria-label="关闭">
+            <svg class="ico-sm"><use href="#ico-close"></use></svg>
+          </button>
+        </div>
+        <div class="settings-list">
+          <div class="setting-row slider-row">
+            <span>横移灵敏度</span>
+            <input id="sliderSens" class="gold-slider" type="range" min="60" max="150" step="5" value="100" />
+            <strong id="valSens" class="slider-val">100%</strong>
+          </div>
+          <div class="setting-row slider-row">
+            <span>镜头跟随</span>
+            <input id="sliderCam" class="gold-slider" type="range" min="40" max="140" step="5" value="100" />
+            <strong id="valCam" class="slider-val">100%</strong>
+          </div>
+          <div class="setting-row slider-row">
+            <span>特效与震动</span>
+            <input id="sliderFx" class="gold-slider" type="range" min="0" max="100" step="10" value="100" />
+            <strong id="valFx" class="slider-val">100%</strong>
+          </div>
+          <div class="setting-row">
+            <span>画面质量</span>
+            <div class="seg-group" id="qualityGroup">
+              <button data-q="low" type="button">流畅</button>
+              <button data-q="med" type="button">标准</button>
+              <button data-q="high" class="active" type="button">精细</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <span>自动锁敌瞄准辅助</span>
+            <button id="toggleAutoAim" class="pill-toggle on" type="button">开启</button>
+          </div>
+          <div class="setting-row">
+            <span>剑啸音效 (SFX)</span>
+            <button id="toggleSfx" class="pill-toggle on" type="button">开启</button>
+          </div>
+          <div class="setting-row">
+            <span>九霄战曲 (BGM)</span>
+            <button id="toggleBgm" class="pill-toggle on" type="button">开启</button>
+          </div>
+          <div class="setting-row">
+            <span>音频通道自检</span>
+            <button id="btnTestAudio" class="btn-mini-cyan chamfer-xs" type="button">恢复并试听剑鸣</button>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn-gold chamfer-md" data-close-modal type="button">
+            <span>保存返回</span>
+            <svg class="ico-xs"><use href="#ico-chevrons"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 7. 首领秘匣 · 本局突破 (Boss Chest 3-Card Roguelite Draft) -->
+      <div id="modalDraft" class="modal-card modal-wide chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div id="draftEyebrow" class="modal-eyebrow">魔尊伏诛 · 天门秘匣开启</div>
+            <h2 class="modal-title">择一剑道突破</h2>
+          </div>
+          <button id="btnRerollDraft" class="btn-mini-cyan chamfer-xs" type="button">★10 换一批</button>
+        </div>
+        <div id="draftCards" class="draft-cards"></div>
+      </div>
+
+      <!-- 8. 作战暂停 (Pause Modal) -->
+      <div id="modalPause" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div id="pauseEyebrow" class="modal-eyebrow">御剑驻空 · 剑阵待命</div>
+            <h2 class="modal-title">作战暂停</h2>
+          </div>
+        </div>
+        <div id="pauseBuildSummary" class="stats-grid compact"></div>
+        <div class="modal-actions triple">
+          <button id="btnResume" class="btn-gold chamfer-md" type="button">继续御剑</button>
+          <button id="btnRestart" class="btn-navy chamfer-md" type="button">重新出剑</button>
+          <button id="btnQuitToEntry" class="btn-navy chamfer-md" type="button">结算返航</button>
+        </div>
+      </div>
+
+      <!-- 9. 御剑结算 (Upgraded Run Settlement with 3D Main Weapon Banner & Recap) -->
+      <div id="modalOver" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div id="overEyebrow" class="modal-eyebrow">无尽天门 / 0 m</div>
+            <h2 id="overTitle" class="modal-title">御剑结算</h2>
+          </div>
+        </div>
+        <div class="over-banner chamfer-sm">
+          <div class="over-banner-left">
+            <div id="overBuildLabel" class="over-build-label">青冥本命剑 · 周天剑阵</div>
+            <div class="over-score-line">
+              <strong id="overScoreVal" class="over-score-val">0</strong>
+              <span id="overNewBestTag" class="new-best-tag hidden">刷新纪录</span>
+            </div>
+            <div id="overMetaLine" class="over-meta-line">0 分 00 秒 · 0 m · 共承受 0 伤害</div>
+          </div>
+          <img id="overWeaponImg" class="over-weapon-img" src="./assets/emblem.jpg" alt="" />
+        </div>
+        <div id="overRankBar" class="over-rank-bar chamfer-xs">
+          <span id="overRankText">正在同步全服天门榜...</span>
+          <span id="overRankDelta" class="over-rank-delta hidden"></span>
+        </div>
+        <div id="overClaimRow" class="over-claim-row chamfer-xs hidden">
+          <input id="overClaimInput" class="over-claim-input" type="text" maxlength="12" placeholder="先打后取名 · 输入道号立即公开登榜！" autocomplete="off" spellcheck="false" />
+          <button id="btnOverClaim" class="btn-gold over-claim-btn chamfer-xs" type="button">立即登榜</button>
+        </div>
+        <div id="overStatsGrid" class="stats-grid"></div>
+        <div id="overLoadoutRow" class="over-loadout-row"></div>
+        <div class="jade-banner chamfer-xs">
+          <div class="jade-banner-left">
+            <svg class="ico-sm gold"><use href="#ico-star"></use></svg>
+            <strong id="overTotalJade">0 仙玉</strong>
+          </div>
+          <span id="overJadeGain" class="jade-banner-right">本局获得 +0 仙玉</span>
+        </div>
+        <div id="overCauseLine" class="over-cause-line">历练归来</div>
+        <div class="modal-actions triple">
+          <button id="btnOpenPoster" class="btn-cyan chamfer-md" type="button">
+            <span>生成战绩海报</span>
+          </button>
+          <button id="btnOverHome" class="btn-navy chamfer-md" type="button">
+            <span>返回首页</span>
+          </button>
+          <button id="btnPlayAgain" class="btn-gold chamfer-md" type="button">
+            <span>再来一局</span>
+            <svg class="ico-xs"><use href="#ico-chevrons"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 10. 战绩 / 十强榜 分享海报 (1080x1440 Share Poster Modal) -->
+      <div id="modalPoster" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div id="posterModalEyebrow" class="modal-eyebrow">1080 × 1440 高清战报 · @RainG999</div>
+            <h2 id="posterModalTitle" class="modal-title">本局战绩海报</h2>
+          </div>
+          <button id="btnClosePoster" class="modal-close chamfer-xs" type="button" aria-label="返回">
+            <svg class="ico-sm"><use href="#ico-close"></use></svg>
+          </button>
+        </div>
+        <div class="poster-preview-wrap">
+          <img id="posterPreviewImg" alt="高清分享海报预览" />
+        </div>
+        <div class="modal-actions dual">
+          <button id="btnDownloadPoster" class="btn-gold chamfer-md" type="button">保存高清海报 PNG</button>
+          <button id="btnCopyShareText" class="btn-navy chamfer-md" type="button">复制战绩口令</button>
+        </div>
+      </div>
+
+      <!-- 11. 道号档案 / 公开登榜 (Play-First Claim-Later & Rename Modal) -->
+      <div id="modalNick" class="modal-card chamfer-lg hidden">
+        <div class="modal-stripe"></div>
+        <div class="modal-head">
+          <div>
+            <div class="modal-eyebrow">剑主档案 · 改名保留历史最高分</div>
+            <h2 class="modal-title">设置剑主道号</h2>
+          </div>
+          <button id="btnCloseNick" class="modal-close chamfer-xs" type="button" aria-label="关闭">
+            <svg class="ico-sm"><use href="#ico-close"></use></svg>
+          </button>
+        </div>
+        <div class="settings-list">
+          <div class="over-claim-row chamfer-xs">
+            <input id="modalNickInput" class="over-claim-input" type="text" maxlength="12" placeholder="1-12位中英文、数字或符号" autocomplete="off" spellcheck="false" />
+          </div>
+          <div id="modalNickHint" class="rank-sync-foot" style="margin-top:2px">先打后取名：设置道号后立即将已核验的最高分同步公开至全服总榜与本周剑榜。</div>
+        </div>
+        <div class="modal-actions dual">
+          <button id="btnCancelNick" class="btn-navy chamfer-md" type="button">返回榜单</button>
+          <button id="btnSaveNick" class="btn-gold chamfer-md" type="button">确认同步道号</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
