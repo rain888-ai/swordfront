@@ -2384,7 +2384,7 @@ class SwordfrontGame {
   populateDraftCards() {
     const btnReroll = document.getElementById('btnRerollDraft');
     btnReroll.disabled = this.save.jade < 10;
-    btnReroll.textContent = `★10 换一批 (余 ★${this.save.jade})`;
+    btnReroll.textContent = `★10 换一批 (${this.save.jade})`;
 
     const pool = CATALOG_ITEMS.slice().sort(() => Math.random() - 0.5).slice(0, 3);
     this.activeDraftChoices = pool;
@@ -2398,10 +2398,14 @@ class SwordfrontGame {
       card.className = 'draft-card';
       card.innerHTML = `
         <img src="${this.thumbs[it.id] || './assets/emblem.jpg'}" alt="${it.name}" />
-        <span class="draft-tag">${cat ? cat.badge : '突破'}</span>
-        <div class="draft-title">${it.name}</div>
-        <div class="draft-desc">${it.desc}</div>
-        <div class="draft-key-hint">按 ${idx + 1} 或点击选择</div>
+        <div class="draft-body">
+          <div class="draft-head-line">
+            <div class="draft-title">${it.name}</div>
+            <span class="draft-tag">${cat ? cat.badge : '突破'}</span>
+          </div>
+          <div class="draft-desc">${it.desc}</div>
+          <div class="draft-key-hint">按 ${idx + 1} 或点击选择</div>
+        </div>
       `;
       card.addEventListener('click', () => {
         this.sound.playGateClaim(true);

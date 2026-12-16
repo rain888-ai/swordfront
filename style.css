@@ -1970,6 +1970,23 @@ button {
   height: 72px;
   object-fit: contain;
   margin-bottom: 8px;
+  flex-shrink: 0;
+}
+
+.draft-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  width: 100%;
+}
+
+.draft-head-line {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 6px;
 }
 
 .draft-tag {
@@ -1979,20 +1996,100 @@ button {
   color: var(--gold);
   font-size: 11px;
   font-weight: 800;
-  margin-bottom: 6px;
+  white-space: nowrap;
 }
 
 .draft-title {
   font-size: 16px;
   font-weight: 900;
   color: #fff;
-  margin-bottom: 6px;
 }
 
 .draft-desc {
   font-size: 12px;
   line-height: 1.5;
   color: #d3e6ff;
+}
+
+#btnRerollDraft {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Single-Screen Mobile Breakthrough Draft (All 3 Cards Visible Without Scrolling!) */
+@media (max-width: 780px) {
+  #modalDraft {
+    padding: 16px 14px 14px;
+  }
+  #modalDraft .modal-head {
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  #modalDraft .modal-eyebrow {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  #modalDraft .modal-title {
+    font-size: 20px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  #btnRerollDraft {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    line-height: 32px;
+  }
+  .draft-cards {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  .draft-card {
+    display: grid;
+    grid-template-columns: 58px 1fr;
+    align-items: center;
+    text-align: left;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+  .draft-card:hover {
+    transform: none;
+  }
+  .draft-card img {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 0;
+  }
+  .draft-body {
+    align-items: flex-start;
+  }
+  .draft-head-line {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 3px;
+  }
+  .draft-title {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  .draft-tag {
+    font-size: 10.5px;
+    padding: 1px 6px;
+  }
+  .draft-desc {
+    font-size: 12px;
+    line-height: 1.38;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .draft-key-hint {
+    display: none;
+  }
 }
 
 /* Settlement & Share Poster */
@@ -2686,8 +2783,29 @@ button {
   .guide-grid {
     grid-template-columns: 1fr;
   }
+}
+
+@media (max-width: 780px) and (max-height: 680px) {
+  #modalDraft {
+    padding: 12px 12px 10px;
+  }
+  #modalDraft .modal-head {
+    margin-bottom: 8px;
+  }
   .draft-cards {
-    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .draft-card {
+    padding: 8px 10px;
+  }
+  .draft-card img {
+    width: 48px;
+    height: 48px;
+  }
+  .draft-desc {
+    font-size: 11.5px;
+    line-height: 1.32;
+    -webkit-line-clamp: 2;
   }
 }
 
