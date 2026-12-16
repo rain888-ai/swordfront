@@ -450,12 +450,12 @@ export const ARRAY_TIERS = [
   { min: 30, next: 36, rank: 3, name: '3阶 万剑仙阵', rateBonus: 0.42, dmgBonus: 0.55, bladeHex: 0xffd24a },
 ];
 
-// Sky-Bridge Realm Stages (evolves every 550m — rich Guofeng sunrise/dusk/celestial palettes!)
+// Sky-Bridge Realm Stages (evolves every 550m — vibrant Liyue-inspired golden dawn, coral dusk, thunder violet & celestial jade!)
 export const BRIDGE_REALMS = [
-  { name: '九霄云栈', fogHex: 0xdae2eb, skyTop: 0x265692, skyMid: 0x7cb3dc, skyHor: 0xfde2b4, glowHex: 0x28e2d8 },
-  { name: '霞光天桥', fogHex: 0xe6d3d6, skyTop: 0x3b3578, skyMid: 0xa677a8, skyHor: 0xffc899, glowHex: 0xffb845 },
-  { name: '紫霄雷池', fogHex: 0xc9c6e8, skyTop: 0x272462, skyMid: 0x6f68b8, skyHor: 0xd9c2f0, glowHex: 0xb970ff },
-  { name: '玉京神域', fogHex: 0xd6eae6, skyTop: 0x1a566b, skyMid: 0x6ec2c4, skyHor: 0xfff0c4, glowHex: 0xffd24a },
+  { name: '九霄云栈', fogHex: 0x5c85b8, skyTop: 0x163970, skyMid: 0x4580be, skyHor: 0xffd08a, glowHex: 0x3ef0e0 },
+  { name: '霞光天桥', fogHex: 0x7b5680, skyTop: 0x261d56, skyMid: 0x8d4c7a, skyHor: 0xffa86a, glowHex: 0xffc84a },
+  { name: '紫霄雷池', fogHex: 0x463d7d, skyTop: 0x14123c, skyMid: 0x4b3f96, skyHor: 0xb98aff, glowHex: 0xc278ff },
+  { name: '玉京神域', fogHex: 0x3c7d88, skyTop: 0x103e54, skyMid: 0x38949c, skyHor: 0xffe49e, glowHex: 0xffd24a },
 ];
 
 // Colossal Shielded Demon-Mecha Bosses

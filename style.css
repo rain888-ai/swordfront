@@ -80,11 +80,12 @@ button {
 .gold { color: var(--gold); }
 .cyan { color: var(--cyan); }
 
-/* Main Viewport Container */
+/* Main Viewport Container (100dvh adapts live to X / WeChat / iOS Safari toolbars!) */
 #app {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
@@ -2812,6 +2813,53 @@ button {
 @media (max-width: 680px) {
   #entry {
     overflow-y: auto;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(22px, calc(env(safe-area-inset-bottom) + 14px)) 10px;
+  }
+  .entry-top {
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+  }
+  .profile-pill {
+    padding: 4px 8px 4px 5px;
+    gap: 6px;
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  .profile-avatar {
+    width: 30px;
+    height: 30px;
+  }
+  #nickInput {
+    width: 64px;
+    font-size: 12px;
+  }
+  .jade-row {
+    font-size: 11px;
+  }
+  .top-tools {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .tool-btn {
+    height: 30px;
+    padding: 0 7px;
+    font-size: 11.5px;
+    gap: 3px;
+  }
+  .tool-btn:not(.icon-only) .ico-sm {
+    display: none;
+  }
+  .tool-btn.icon-only {
+    width: 30px;
+    padding: 0;
+  }
+  #match {
+    padding: max(8px, env(safe-area-inset-top)) 8px max(18px, calc(env(safe-area-inset-bottom) + 12px)) 8px;
+  }
+  body.inapp-x #match,
+  body.inapp-x #entry {
+    padding-bottom: max(78px, calc(env(safe-area-inset-bottom) + 68px));
   }
   .entry-body {
     flex-direction: column;
@@ -2835,26 +2883,170 @@ button {
     max-height: 290px;
   }
   .hud-top {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    width: 100%;
+  }
+  .hud-left,
+  .hud-right {
+    min-width: 0;
   }
   .hud-center {
     grid-column: 1 / -1;
     order: -1;
-  }
-  .stage-crest {
     width: 100%;
   }
+  .stage-crest,
+  .minimal-crest {
+    width: 100%;
+    min-width: 0;
+  }
+  .crest-compact-row {
+    padding: 5px 10px;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .minimal-plate {
+    min-width: 0;
+    width: 100%;
+    max-width: 210px;
+    padding: 4px 7px 4px 5px;
+    gap: 6px;
+  }
+  .cmd-avatar {
+    width: 32px;
+    height: 32px;
+  }
+  .hp-track {
+    height: 15px;
+  }
+  .hp-text {
+    font-size: 10.5px;
+  }
+  .cmd-meta-inline {
+    font-size: 10px;
+    gap: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .tier-inline-txt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .mini-pips {
+    gap: 2px;
+    flex-shrink: 0;
+  }
+  .mini-pips .armor-pip {
+    width: 5px;
+    height: 5px;
+  }
+  .combo-badge {
+    transform: scale(0.88);
+    transform-origin: left top;
+  }
+  .score-row {
+    gap: 4px;
+  }
+  .minimal-score {
+    padding: 4px 8px;
+  }
+  .score-val {
+    font-size: 14.5px;
+  }
+  .score-unit {
+    font-size: 10.5px;
+  }
+  .hud-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .hud-icon-btn .ico-sm {
+    width: 15px;
+    height: 15px;
+  }
+  .toast-stack {
+    max-width: 175px;
+  }
+  .hud-toast {
+    padding: 4px 8px;
+    font-size: 10.5px;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .hud-bottom {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    width: 100%;
+  }
+  .hud-bottom > .hint-banner {
+    grid-column: 1 / -1;
+    order: -1;
+    justify-self: center;
+    max-width: 92vw;
+    font-size: 12px;
+    padding: 5px 12px;
+    text-align: center;
+  }
+  .hud-bottom > .loadout-wrap {
+    grid-column: 1;
+    min-width: 0;
+    max-width: 100%;
   }
   .hud-bottom > .ult-btn {
     grid-column: 2;
+    justify-self: end;
   }
-  .hint-banner {
-    grid-column: 1 / -1;
-    order: -1;
-    justify-self: stretch;
-    text-align: center;
+  .compact-rig .rig-tray {
+    gap: 4px;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .compact-rig .rig-main-card {
+    min-width: 0;
+    padding: 4px 7px 4px 5px;
+    gap: 5px;
+  }
+  .compact-rig .rig-main-card img {
+    width: 28px;
+    height: 28px;
+  }
+  .compact-rig .rig-main-name {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .compact-rig .rig-main-sub {
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+  .compact-rig .rig-slot-card {
+    width: 34px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+  .compact-rig .rig-slot-card img {
+    width: 24px;
+    height: 24px;
+  }
+  .compact-ult {
+    width: 58px;
+    height: 58px;
+  }
+  .compact-ult .ult-inner {
+    width: 46px;
+    height: 46px;
+  }
+  .compact-ult .ult-ico {
+    width: 18px;
+    height: 18px;
+  }
+  .compact-ult .ult-pct {
+    font-size: 10px;
+  }
+  .compact-ult .ult-label {
+    font-size: 9px;
   }
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);

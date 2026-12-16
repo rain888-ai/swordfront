@@ -10,14 +10,15 @@
 import * as THREE from 'three';
 import { CATALOG_ITEMS, ITEM_BY_ID, BOSS_ROSTER } from './catalog.js';
 
-// Shared 3-Step Anime/Donghua Cel-Shading Gradient Ramp (Crisp Warm Bands!)
+// Shared 4-Step Stylized Anime/Donghua Cel-Shading Gradient Ramp (Crisp Cool Shadow -> Warm Sunlit Highlight!)
 function createToonGradientMap() {
   const data = new Uint8Array([
-    118, 128, 152, 255, // Cool-soft shadow band (never muddy black!)
-    198, 204, 218, 255, // Crisp midtone band
-    255, 252, 244, 255, // Warm sunlit highlight band
+    102, 118, 152, 255, // Deep cool celestial shadow
+    164, 178, 206, 255, // Rich cool-mid band
+    224, 232, 244, 255, // Clean sunlit midtone
+    255, 250, 238, 255, // Warm golden key highlight
   ]);
-  const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(data, 4, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
@@ -27,6 +28,35 @@ function createToonGradientMap() {
 
 const TOON_GRADIENT = createToonGradientMap();
 const MAT_CACHE = new Map();
+const BASIC_MAT_CACHE = new Map();
+
+function applyStylizedRimShader(mat) {
+  mat.customProgramCacheKey = () => 'sf_toon_rim_v1';
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float sfRim = pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 3.0);
+       outgoingLight += vec3(0.46, 0.80, 0.96) * sfRim * 0.28;
+       #include <opaque_fragment>`
+    );
+  };
+}
+
+export function getBasicMat(hex, opacity = 1, doubleSide = false, additive = false) {
+  const key = `B_${hex}_${opacity}_${doubleSide ? 1 : 0}_${additive ? 1 : 0}`;
+  if (BASIC_MAT_CACHE.has(key)) return BASIC_MAT_CACHE.get(key);
+  const mat = new THREE.MeshBasicMaterial({
+    color: hex,
+    transparent: opacity < 1 || additive,
+    opacity,
+    side: doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+    depthWrite: !(opacity < 1 || additive),
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+  });
+  mat.userData.shared = true;
+  BASIC_MAT_CACHE.set(key, mat);
+  return mat;
+}
 
 export function getMat(hex, opts = {}) {
   const useStandard = opts.standard === true || (opts.metal ?? 0) > 0.72;
@@ -55,7 +85,9 @@ export function getMat(hex, opts = {}) {
       opacity: opts.opacity ?? 1,
       side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
     });
+    applyStylizedRimShader(mat);
   }
+  mat.userData.shared = true;
   MAT_CACHE.set(key, mat);
   return mat;
 }
@@ -66,15 +98,35 @@ export const HIT_FLASH_MAT = new THREE.MeshToonMaterial({
   emissive: 0xffd670,
   emissiveIntensity: 0.72,
 });
-const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x0c172b, side: THREE.BackSide });
+HIT_FLASH_MAT.userData.shared = true;
+const OUTLINE_MAT = new THREE.MeshBasicMaterial({ color: 0x0b1528, side: THREE.BackSide });
+OUTLINE_MAT.userData.shared = true;
 
 // Subtle Donghua Ink Outline (inverted-hull BackSide shell on hero/enemy silhouette meshes)
-function addInkOutline(mesh, scale = 1.055) {
+function addInkOutline(mesh, scale = 1.052) {
   const outline = new THREE.Mesh(mesh.geometry, OUTLINE_MAT);
   outline.scale.setScalar(scale);
   outline.userData.isOutline = true;
   mesh.add(outline);
   return mesh;
+}
+
+// Safely dispose non-shared geometries, materials & textures when removing dynamic entities
+export function disposeObject3D(obj) {
+  if (!obj) return;
+  obj.traverse((child) => {
+    if (child.geometry && !child.geometry.userData?.shared) {
+      child.geometry.dispose();
+    }
+    if (child.material) {
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (!m || m.userData?.shared) continue;
+        if (m.map && !m.map.userData?.shared) m.map.dispose();
+        m.dispose();
+      }
+    }
+  });
 }
 
 export function setCastShadow(obj, cast = true, receive = false) {
@@ -180,66 +232,64 @@ function createSkyBridgeDeckTexture() {
   c.height = H;
   const ctx = c.getContext('2d');
 
-  // Sunlit Warm White-Jade & Soft Celadon Carved Flagstone Deck (High Figure-Ground Contrast!)
+  // Rich Celestial Lapis-Jade Carved Flagstone Deck (Matches cover.jpg — High-Contrast Pop for Glowing Swords & FX!)
   const baseGrad = ctx.createLinearGradient(0, 0, W, 0);
-  baseGrad.addColorStop(0, '#a9bacb');
-  baseGrad.addColorStop(0.14, '#c7d4e2');
-  baseGrad.addColorStop(0.5, '#dce5ef');
-  baseGrad.addColorStop(0.86, '#c7d4e2');
-  baseGrad.addColorStop(1, '#a9bacb');
+  baseGrad.addColorStop(0, '#1c324f');
+  baseGrad.addColorStop(0.14, '#29466b');
+  baseGrad.addColorStop(0.5, '#345880');
+  baseGrad.addColorStop(0.86, '#29466b');
+  baseGrad.addColorStop(1, '#1c324f');
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle carved marble grain streaks
-  for (let i = 0; i < 48; i++) {
+  // Subtle carved stone & celestial jade specular veins
+  for (let i = 0; i < 42; i++) {
     const x = Math.random() * W;
-    const w = 4 + Math.random() * 18;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 250, 236, 0.14)' : 'rgba(72, 98, 128, 0.045)';
+    const w = 5 + Math.random() * 18;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(130, 218, 255, 0.065)' : 'rgba(8, 20, 38, 0.14)';
     ctx.fillRect(x, 0, w, H);
   }
 
-  // Flagstone Slab Joints with soft warm bevel
-  ctx.strokeStyle = 'rgba(72, 92, 118, 0.34)';
-  ctx.lineWidth = 3;
+  // Flagstone Slab Joints with crisp sunlit top bevel & cool deep groove
   for (let y = 0; y < H; y += 128) {
+    ctx.strokeStyle = 'rgba(7, 16, 30, 0.58)';
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(W, y);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255, 252, 242, 0.55)';
+    ctx.strokeStyle = 'rgba(164, 216, 255, 0.24)';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(0, y + 3);
-    ctx.lineTo(W, y + 3);
+    ctx.moveTo(0, y + 3.5);
+    ctx.lineTo(W, y + 3.5);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(72, 92, 118, 0.34)';
-    ctx.lineWidth = 3;
   }
 
-  // Carved Bronze Cloud-Fretwork Border Strips along left & right curb edges (like cover.jpg!)
-  for (const xStart of [14, W - 52]) {
-    ctx.fillStyle = '#8b9eb3';
-    ctx.fillRect(xStart, 0, 38, H);
-    ctx.strokeStyle = '#c89638';
+  // Ornate Gilded Bronze Cloud-Fretwork Side Curbs (matching cover.jpg!)
+  for (const xStart of [14, W - 54]) {
+    ctx.fillStyle = '#1b2d47';
+    ctx.fillRect(xStart, 0, 40, H);
+    ctx.strokeStyle = '#e8b343';
     ctx.lineWidth = 3;
-    ctx.strokeRect(xStart + 3, 0, 32, H);
-    ctx.fillStyle = 'rgba(218, 168, 66, 0.65)';
-    for (let y = 16; y < H; y += 28) {
-      ctx.fillRect(xStart + 8, y, 22, 8);
+    ctx.strokeRect(xStart + 3, 0, 34, H);
+    ctx.fillStyle = 'rgba(255, 206, 86, 0.78)';
+    for (let y = 14; y < H; y += 28) {
+      ctx.fillRect(xStart + 8, y, 24, 9);
     }
   }
 
-  // Subtle Jade-Cyan Lane Guide Lines (refined, airy, never overpowering)
-  ctx.fillStyle = 'rgba(38, 188, 182, 0.38)';
-  for (const lx of [158, 354]) {
-    for (let y = 24; y < H; y += 96) {
-      ctx.fillRect(lx - 2.5, y, 5, 44);
+  // Crisp Turquoise-Jade Lane Guide Spirit Veins
+  ctx.fillStyle = 'rgba(62, 240, 224, 0.48)';
+  for (const lx of [162, 350]) {
+    for (let y = 20; y < H; y += 96) {
+      ctx.fillRect(lx - 2.5, y, 5, 46);
     }
   }
 
-  // Center Warm Bronze-Gold Taoist Spine & Cloud Medallions
-  ctx.fillStyle = 'rgba(214, 158, 48, 0.58)';
+  // Luminous Golden-Jade Taoist Center Spine & Lotus Medallions
+  ctx.fillStyle = 'rgba(255, 208, 84, 0.76)';
   for (let y = 18; y < H; y += 64) {
     ctx.fillRect(W / 2 - 3, y, 6, 32);
   }
@@ -247,15 +297,19 @@ function createSkyBridgeDeckTexture() {
   for (const my of [256, 768]) {
     ctx.save();
     ctx.translate(W / 2, my);
-    ctx.strokeStyle = 'rgba(34, 184, 178, 0.35)';
+    ctx.fillStyle = 'rgba(62, 240, 224, 0.08)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(62, 240, 224, 0.56)';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.arc(0, 0, 40, 0, Math.PI * 2);
+    ctx.arc(0, 0, 42, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(214, 158, 48, 0.5)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(255, 208, 84, 0.78)';
+    ctx.lineWidth = 2.8;
     ctx.rotate(Math.PI / 4);
-    ctx.strokeRect(-22, -22, 44, 44);
+    ctx.strokeRect(-23, -23, 46, 46);
     ctx.restore();
   }
 
@@ -263,7 +317,8 @@ function createSkyBridgeDeckTexture() {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
+  tex.anisotropy = 4;
+  tex.userData = { shared: true };
   return tex;
 }
 
@@ -273,20 +328,20 @@ function createCloudSeaTexture() {
   c.height = 512;
   const ctx = c.getContext('2d');
 
-  // Sunlit Warm Mist & Azure-Gold Cloud Sea
+  // Vibrant Sunlit Dawn Azure & Golden-Peach Cloud Sea
   const bg = ctx.createLinearGradient(0, 0, 512, 512);
-  bg.addColorStop(0, '#b5cfe6');
-  bg.addColorStop(0.5, '#d7e6f2');
-  bg.addColorStop(1, '#f4dfc2');
+  bg.addColorStop(0, '#3a689e');
+  bg.addColorStop(0.5, '#6fa0ce');
+  bg.addColorStop(1, '#f4c694');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 36; i++) {
+  for (let i = 0; i < 32; i++) {
     const gx = Math.random() * 512;
     const gy = Math.random() * 512;
     const r = 48 + Math.random() * 90;
     const g = ctx.createRadialGradient(gx, gy, 8, gx, gy, r);
-    g.addColorStop(0, i % 3 === 0 ? 'rgba(255, 246, 224, 0.52)' : 'rgba(255, 255, 255, 0.42)');
+    g.addColorStop(0, i % 3 === 0 ? 'rgba(255, 232, 186, 0.52)' : 'rgba(244, 250, 255, 0.44)');
     g.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = g;
     ctx.fillRect(gx - r, gy - r, r * 2, r * 2);
@@ -297,6 +352,7 @@ function createCloudSeaTexture() {
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(7, 10);
+  tex.userData = { shared: true };
   return tex;
 }
 
@@ -307,10 +363,10 @@ export function createRedZoneTexture() {
   const ctx = c.getContext('2d');
 
   const g = ctx.createLinearGradient(0, 0, 256, 0);
-  g.addColorStop(0, 'rgba(242, 34, 58, 0.88)');
-  g.addColorStop(0.12, 'rgba(220, 24, 48, 0.62)');
-  g.addColorStop(0.88, 'rgba(220, 24, 48, 0.62)');
-  g.addColorStop(1, 'rgba(242, 34, 58, 0.88)');
+  g.addColorStop(0, 'rgba(242, 34, 58, 0.9)');
+  g.addColorStop(0.12, 'rgba(220, 24, 48, 0.64)');
+  g.addColorStop(0.88, 'rgba(220, 24, 48, 0.64)');
+  g.addColorStop(1, 'rgba(242, 34, 58, 0.9)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 256, 512);
 
@@ -335,6 +391,7 @@ export function createRedZoneTexture() {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, 5.5);
+  tex.userData = { shared: true };
   return tex;
 }
 
@@ -345,14 +402,14 @@ export function createSafeEscapeTexture(dirSign = -1) {
   const ctx = c.getContext('2d');
   ctx.clearRect(0, 0, 256, 512);
 
-  ctx.fillStyle = 'rgba(28, 214, 198, 0.16)';
+  ctx.fillStyle = 'rgba(28, 224, 206, 0.18)';
   ctx.fillRect(10, 0, 236, 512);
 
-  ctx.fillStyle = 'rgba(28, 214, 198, 0.92)';
+  ctx.fillStyle = 'rgba(62, 240, 224, 0.94)';
   ctx.fillRect(8, 0, 7, 512);
   ctx.fillRect(241, 0, 7, 512);
 
-  ctx.fillStyle = '#3ef0e0';
+  ctx.fillStyle = '#4bfcf0';
   ctx.strokeStyle = '#09243b';
   ctx.lineWidth = 5;
   for (let y = 110; y < 512; y += 190) {
@@ -378,6 +435,7 @@ export function createSafeEscapeTexture(dirSign = -1) {
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(1, 2.2);
+  tex.userData = { shared: true };
   return tex;
 }
 
@@ -1281,98 +1339,107 @@ export function buildSkyBridgeEnvironment(scene) {
   const deckTex = createSkyBridgeDeckTexture();
   const deckMat = new THREE.MeshStandardMaterial({
     map: deckTex,
-    metalness: 0.12,
-    roughness: 0.68,
+    metalness: 0.16,
+    roughness: 0.54,
   });
 
-  const whiteJade = getMat(0xf2f5f9);
-  const warmStone = getMat(0xd5dee8);
-  const darkRoof = getMat(0x2d4866);
-  const bronzeGold = getMat(0xe5af3e, { standard: true, metal: 0.78, rough: 0.25 });
-  const cyanLineMat = getMat(0x28e2d8, { emissive: 0x28e2d8, emissiveIntensity: 0.82 });
-  const lanternGlow = getMat(0xffe08a, { emissive: 0xffbc3b, emissiveIntensity: 1.2 });
+  const jadeRail = getMat(0x527399);
+  const carvedStone = getMat(0x284366);
+  const darkRoof = getMat(0x1b3754);
+  const bronzeGold = getMat(0xf0b940, { standard: true, metal: 0.78, rough: 0.22 });
+  const cyanLineMat = getMat(0x3ef0e0, { emissive: 0x3ef0e0, emissiveIntensity: 0.95 });
+  const lanternGlow = getMat(0xffe48f, { emissive: 0xffbf3b, emissiveIntensity: 1.35 });
 
   const SEG_LEN = 26;
   const SEG_COUNT = 7;
   const BRIDGE_W = 13.4;
   const segments = [];
 
+  // Shared static geometries across all 7 bridge segments to minimize GPU memory!
+  const deckGeo = new THREE.BoxGeometry(BRIDGE_W, 0.9, SEG_LEN);
+  const veinGeo = new THREE.BoxGeometry(0.08, 0.03, SEG_LEN);
+  const curbGeo = new THREE.BoxGeometry(1.08, 0.38, SEG_LEN);
+  const topRailGeo = new THREE.BoxGeometry(0.42, 0.18, SEG_LEN);
+  const midPanelGeo = new THREE.BoxGeometry(0.18, 0.5, SEG_LEN - 0.4);
+  const postGeo = new THREE.BoxGeometry(0.54, 1.36, 0.54);
+  const capGeo = new THREE.BoxGeometry(0.64, 0.14, 0.64);
+  const poleGeo = new THREE.BoxGeometry(0.22, 3.7, 0.22);
+  const armGeo = new THREE.BoxGeometry(1.0, 0.13, 0.16);
+  const lanternGeo = new THREE.CylinderGeometry(0.24, 0.2, 0.44, 8);
+  const colGeo = new THREE.BoxGeometry(1.0, 8.2, 1.0);
+  const colRoofGeo = new THREE.ConeGeometry(1.35, 0.95, 4);
+
   for (let i = 0; i < SEG_COUNT; i++) {
     const seg = new THREE.Group();
     seg.position.z = 22 - i * SEG_LEN;
 
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_W, 0.9, SEG_LEN), deckMat);
+    const deck = new THREE.Mesh(deckGeo, deckMat);
     deck.position.y = -0.45;
     deck.receiveShadow = true;
     seg.add(deck);
 
     for (const xLine of [-3.15, 3.15]) {
-      const vein = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.03, SEG_LEN), cyanLineMat);
+      const vein = new THREE.Mesh(veinGeo, cyanLineMat);
       vein.position.set(xLine, 0.015, 0);
       seg.add(vein);
     }
 
-    // Carved White-Jade Balustrades (matching cover.jpg!)
+    // Carved Celestial Slate & Gilded Bronze Balustrades (no static shadow-pass overhead!)
     for (const s of [-1, 1]) {
       const xEdge = s * (BRIDGE_W * 0.5 + 0.42);
-      const curb = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.36, SEG_LEN), warmStone);
-      curb.position.set(xEdge, 0.18, 0);
-      curb.receiveShadow = true;
+      const curb = new THREE.Mesh(curbGeo, carvedStone);
+      curb.position.set(xEdge, 0.19, 0);
       seg.add(curb);
 
-      const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.18, SEG_LEN), whiteJade);
+      const topRail = new THREE.Mesh(topRailGeo, jadeRail);
       topRail.position.set(xEdge, 1.06, 0);
-      topRail.castShadow = true;
       seg.add(topRail);
 
-      const midPanel = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.52, SEG_LEN - 0.4), warmStone);
+      const midPanel = new THREE.Mesh(midPanelGeo, carvedStone);
       midPanel.position.set(xEdge, 0.62, 0);
       seg.add(midPanel);
 
       for (let p = 0; p < 4; p++) {
         const pz = -SEG_LEN / 2 + p * 6.5 + 1.5;
-        const post = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.36, 0.56), whiteJade);
+        const post = new THREE.Mesh(postGeo, jadeRail);
         post.position.set(xEdge, 0.68, pz);
-        post.castShadow = true;
         seg.add(post);
 
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.14, 0.64), bronzeGold);
+        const cap = new THREE.Mesh(capGeo, bronzeGold);
         cap.position.set(xEdge, 1.4, pz);
         seg.add(cap);
       }
 
-      const lampPole = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.7, 0.22), darkRoof);
+      const lampPole = new THREE.Mesh(poleGeo, darkRoof);
       lampPole.position.set(xEdge + s * 0.12, 2.15, 0);
-      lampPole.castShadow = true;
       seg.add(lampPole);
 
-      const lampArm = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.13, 0.16), bronzeGold);
+      const lampArm = new THREE.Mesh(armGeo, bronzeGold);
       lampArm.position.set(xEdge - s * 0.26, 3.92, 0);
       seg.add(lampArm);
 
-      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.2, 0.42, 8), lanternGlow);
+      const lantern = new THREE.Mesh(lanternGeo, lanternGlow);
       lantern.position.set(xEdge - s * 0.65, 3.62, 0);
       seg.add(lantern);
     }
 
-    // Grand Celestial Pagoda Columns & Sweeping Golden Suspension Chains!
+    // Grand Celestial Pagoda Columns & Sweeping Golden Suspension Chains
     if (i % 2 === 1) {
       for (const s of [-1, 1]) {
         const colX = s * (BRIDGE_W * 0.5 + 0.95);
-        const col = new THREE.Mesh(new THREE.BoxGeometry(1.0, 8.2, 1.0), whiteJade);
+        const col = new THREE.Mesh(colGeo, jadeRail);
         col.position.set(colX, 3.8, -4);
-        col.castShadow = true;
         seg.add(col);
 
-        const colRoof = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.95, 4), darkRoof);
+        const colRoof = new THREE.Mesh(colRoofGeo, darkRoof);
         colRoof.rotation.y = Math.PI / 4;
         colRoof.position.set(colX, 8.4, -4);
         seg.add(colRoof);
 
-        for (let c = 0; c < 3; c++) {
-          const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 16 + c * 4, 8), bronzeGold);
-          cable.position.set(colX - s * 0.15, 4.4 + c * 1.1, -4 - (c + 1) * 3.8);
-          cable.rotation.x = 0.72 + c * 0.12;
+        for (let c = 0; c < 2; c++) {
+          const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 17 + c * 5, 6), bronzeGold);
+          cable.position.set(colX - s * 0.15, 4.5 + c * 1.2, -4 - (c + 1) * 4.2);
+          cable.rotation.x = 0.72 + c * 0.14;
           seg.add(cable);
         }
       }
@@ -1382,96 +1449,95 @@ export function buildSkyBridgeEnvironment(scene) {
     segments.push(seg);
   }
 
-  // Sunlit Warm Mist Cloud-Sea Floor
+  // Sunlit Dawn Azure-Gold Cloud-Sea Floor
   const cloudSeaTex = createCloudSeaTexture();
   const cloudSeaPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(250, 270),
     new THREE.MeshBasicMaterial({ map: cloudSeaTex })
   );
   cloudSeaPlane.rotation.x = -Math.PI / 2;
-  cloudSeaPlane.position.set(0, -9.0, -55);
+  cloudSeaPlane.position.set(0, -9.2, -55);
   envGroup.add(cloudSeaPlane);
 
-  // Soft Warm-Sunlit Cumulus Clouds (Cream-White Top + Soft Golden-Peach Mist Rim!)
-  const cloudMat = new THREE.MeshStandardMaterial({
-    color: 0xfffaf0,
-    roughness: 0.96,
-    metalness: 0.0,
-    emissive: 0xf0c99e,
-    emissiveIntensity: 0.22,
-  });
+  // Sculpted Golden-Rimmed Cumulus Cloud Clusters (Shared low-poly SphereGeometry for 60fps!)
+  const cloudMat = getMat(0xfff5e4, { emissive: 0xe6a874, emissiveIntensity: 0.24 });
+  const sharedCloudGeo = new THREE.SphereGeometry(1, 10, 8);
   const clouds = [];
-  for (let i = 0; i < 24; i++) {
+  for (let i = 0; i < 14; i++) {
     const puff = new THREE.Group();
     const side = i % 2 === 0 ? -1 : 1;
-    puff.position.set(side * (13.8 + (i % 4) * 7.5), -5.4 - (i % 3) * 1.1, 16 - i * 7.5);
-    for (let k = 0; k < 4; k++) {
-      const r = 2.7 + ((i + k) % 3) * 1.2;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), cloudMat);
-      m.scale.set(1.6, 0.45, 1.18);
-      m.position.set((k - 1.5) * 2.2, (k % 2) * 0.55, (k - 1) * 0.9);
+    puff.position.set(side * (14.5 + (i % 4) * 7.8), -5.6 - (i % 3) * 1.2, 16 - i * 12.5);
+    for (let k = 0; k < 3; k++) {
+      const r = 2.8 + ((i + k) % 3) * 1.15;
+      const m = new THREE.Mesh(sharedCloudGeo, cloudMat);
+      const yScale = k === 1 ? r * 0.86 : r * 0.62;
+      m.scale.set(r * 1.42, yScale, r * 1.08);
+      m.position.set((k - 1) * 2.45, k === 1 ? 0.95 : 0.15, (k - 1) * 0.9);
       puff.add(m);
     }
     envGroup.add(puff);
     clouds.push(puff);
   }
 
-  // Flanking Guofeng Xianxia Floating Jade-Peaks, Vermilion-Eave Pagodas & Giant Sword Spires!
-  const rockMat = getMat(0x6b849e);
-  const palaceWall = getMat(0xebdfc8);
-  const vermilion = getMat(0xc44338);
-  const tealRoof = getMat(0x2f6b6e);
+  // Liyue-Inspired Terraced Emerald-Jade Floating Sky Peaks, Vermilion-Gold Pagodas & Sword Monoliths
+  const rockMat = getMat(0x475e7d);
+  const mossTop = getMat(0x2f8a76, { emissive: 0x11362e, emissiveIntensity: 0.2 });
+  const palaceWall = getMat(0xf2e3c6);
+  const vermilion = getMat(0xd64236, { emissive: 0x450d08, emissiveIntensity: 0.18 });
+  const tealRoof = getMat(0x1f6e78, { emissive: 0x0b2a30, emissiveIntensity: 0.18 });
   const islands = [];
 
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 12; i++) {
     const isl = new THREE.Group();
     const side = i % 2 === 0 ? -1 : 1;
-    const xDist = 18.5 + (i % 3) * 7.4;
-    isl.position.set(side * xDist, -3.5 + (i % 3) * 2.2, 12 - i * 14.5);
+    const xDist = 19.2 + (i % 3) * 7.5;
+    isl.position.set(side * xDist, -3.5 + (i % 3) * 2.4, 12 - i * 16.5);
 
-    const crag = new THREE.Mesh(new THREE.ConeGeometry(5.6, 11.2, 7), rockMat);
+    const crag = new THREE.Mesh(new THREE.ConeGeometry(5.8, 12.2, 7), rockMat);
     crag.rotation.x = Math.PI;
     isl.add(crag);
 
-    const plat = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 4.9, 1.1, 7), whiteJade);
+    // Emerald moss & gilded jade plateau top
+    const plat = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.0, 1.1, 7), mossTop);
     plat.position.y = 5.4;
-    isl.add(plat);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(5.75, 5.75, 0.24, 7), bronzeGold);
+    rim.position.y = 5.0;
+    isl.add(plat, rim);
 
     if (i % 3 === 0) {
-      // Classic Xianxia Vermilion & Emerald-Tile Pagoda (matching cover.jpg!)
       for (let t = 0; t < 3; t++) {
         const s = 1 - t * 0.2;
         const body = new THREE.Mesh(new THREE.BoxGeometry(3.4 * s, 2.0, 3.4 * s), t === 0 ? vermilion : palaceWall);
-        body.position.y = 6.8 + t * 2.4;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.6 * s, 1.05, 4), tealRoof);
+        body.position.y = 6.9 + t * 2.45;
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(3.75 * s, 1.05, 4), t === 2 ? bronzeGold : tealRoof);
         roof.rotation.y = Math.PI / 4;
-        roof.position.y = 8.15 + t * 2.4;
+        roof.position.y = 8.25 + t * 2.45;
         isl.add(body, roof);
       }
-      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.4, 6), bronzeGold);
-      finial.position.y = 14.5;
+      const finial = new THREE.Mesh(new THREE.ConeGeometry(0.36, 1.5, 6), bronzeGold);
+      finial.position.y = 14.8;
       isl.add(finial);
     } else if (i % 3 === 1) {
       const monolith = createDetailedSwordMesh({
-        bladeHex: 0x678cb0,
-        coreHex: 0x4bf7e8,
-        guardHex: 0xe5af3e,
-        length: 13.5,
-        width: 2.1,
-        glow: 0.45,
+        bladeHex: 0x3b76a8,
+        coreHex: 0x52fff2,
+        guardHex: 0xf4be42,
+        length: 14.0,
+        width: 2.15,
+        glow: 0.55,
       });
       monolith.position.y = 5.6;
       monolith.rotation.z = side * 0.12;
       isl.add(monolith);
     } else {
-      for (let t = 0; t < 4; t++) {
-        const w = 4.0 - t * 0.45;
-        const tier = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.82, w * 0.9, 2.1, 10), t % 2 === 0 ? palaceWall : rockMat);
-        tier.position.y = 6.6 + t * 2.1;
+      for (let t = 0; t < 3; t++) {
+        const w = 4.0 - t * 0.55;
+        const tier = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.84, w * 0.92, 2.2, 8), t % 2 === 0 ? palaceWall : vermilion);
+        tier.position.y = 6.7 + t * 2.2;
         isl.add(tier);
       }
-      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(1.0, 0), cyanLineMat);
-      beacon.position.y = 15.6;
+      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), cyanLineMat);
+      beacon.position.y = 14.2;
       isl.add(beacon);
     }
 
@@ -1479,10 +1545,48 @@ export function buildSkyBridgeEnvironment(scene) {
     islands.push(isl);
   }
 
+  // Single-Draw-Call Floating Golden Spirit Motes (Soft Glowing Firefly Orbs, ~0 GPU Cost!)
+  const moteCount = 68;
+  const motePos = new Float32Array(moteCount * 3);
+  for (let i = 0; i < moteCount; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    motePos[i * 3] = side * (6.2 + Math.random() * 11.0);
+    motePos[i * 3 + 1] = 0.6 + Math.random() * 9.5;
+    motePos[i * 3 + 2] = 10 - Math.random() * 95;
+  }
+  const moteGeo = new THREE.BufferGeometry();
+  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+  const moteCanvas = document.createElement('canvas');
+  moteCanvas.width = 32;
+  moteCanvas.height = 32;
+  const mctx = moteCanvas.getContext('2d');
+  const mgrad = mctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+  mgrad.addColorStop(0, 'rgba(255, 252, 232, 1)');
+  mgrad.addColorStop(0.4, 'rgba(255, 224, 126, 0.85)');
+  mgrad.addColorStop(1, 'rgba(255, 196, 68, 0)');
+  mctx.fillStyle = mgrad;
+  mctx.fillRect(0, 0, 32, 32);
+  const moteTex = new THREE.CanvasTexture(moteCanvas);
+  moteTex.userData = { shared: true };
+
+  const moteMat = new THREE.PointsMaterial({
+    color: 0xffe48a,
+    map: moteTex,
+    size: 0.65,
+    transparent: true,
+    opacity: 0.88,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const motes = new THREE.Points(moteGeo, moteMat);
+  motes.frustumCulled = false;
+  envGroup.add(motes);
+
   return {
     segments,
     clouds,
     islands,
+    motes,
     cloudSeaTex,
     segLen: SEG_LEN,
     segCount: SEG_COUNT,
