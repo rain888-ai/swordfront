@@ -1283,13 +1283,13 @@ class SwordfrontGame {
       breachKillsNeededL: 0,
       breachKillsNeededR: 0,
 
-      nextWaveDist: 14,
+      nextWaveDist: 12,
       nextGateDist: 34,
-      nextPedestalDist: 50, // Breakable Jade-Gold Treasure Pedestals!
-      nextHazardDist: 72,
+      nextPedestalDist: 56, // Breakable Jade-Gold Treasure Pedestals!
+      nextHazardDist: 52,
       nextMilestoneDist: 200, // Mid-run 3-card Breakthroughs at 200m, 400m!
       nextCheckpointDist: 150, // Anti-tamper segmented telemetry checkpoints
-      nextBossDist: 520,
+      nextBossDist: 500,
       waveCount: 0,
       gateCount: 0,
       realmIdx: 0,
@@ -1575,43 +1575,43 @@ class SwordfrontGame {
     const r = this.run;
     r.gateCount += 1;
     const zSpawn = -56;
-    const isEquipWave = r.gateCount % 2 === 0;
+    const isEquipWave = r.gateCount % 3 === 0;
 
     const makeMathSpec = (forceNegative = false) => {
       const roll = Math.random();
       if (roll < 0.68 || forceNegative) {
         const val = forceNegative
-          ? -(2 + Math.floor(Math.random() * 3))
-          : 2 + Math.floor(Math.random() * 4);
+          ? -(3 + Math.floor(Math.random() * 3))
+          : 2 + Math.floor(Math.random() * 3);
         return {
           kind: 'math',
           stat: 'swords',
           val,
           hitProgress: 0,
-          hitsNeeded: 3,
+          hitsNeeded: 4,
           headerText: val < 0 ? '凶煞剑劫' : '周天飞剑',
           titleText: `${val > 0 ? `+${val}` : val}`,
         };
       }
       if (roll < 0.85) {
-        const val = 12 + Math.floor(Math.random() * 8);
+        const val = 10 + Math.floor(Math.random() * 6);
         return {
           kind: 'math',
           stat: 'power',
           val,
           hitProgress: 0,
-          hitsNeeded: 3,
+          hitsNeeded: 4,
           headerText: '剑意淬炼',
           titleText: `+${val}%`,
         };
       }
-      const val = 12 + Math.floor(Math.random() * 8);
+      const val = 10 + Math.floor(Math.random() * 6);
       return {
         kind: 'math',
         stat: 'rate',
         val,
         hitProgress: 0,
-        hitsNeeded: 3,
+        hitsNeeded: 4,
         headerText: '御风攻速',
         titleText: `+${val}%`,
       };
@@ -1634,7 +1634,7 @@ class SwordfrontGame {
 
     if (isEquipWave) {
       leftSpec = makeItemSpec();
-      rightSpec = Math.random() < 0.58 ? makeItemSpec() : makeMathSpec(false);
+      rightSpec = Math.random() < 0.52 ? makeItemSpec() : makeMathSpec(false);
       if (rightSpec.itemId === leftSpec.itemId) {
         const alt = CATALOG_ITEMS[(CATALOG_ITEMS.indexOf(ITEM_BY_ID[leftSpec.itemId]) + 7) % CATALOG_ITEMS.length];
         rightSpec.itemId = alt.id;
@@ -1659,14 +1659,14 @@ class SwordfrontGame {
     const r = this.run;
     const rewards = [
       { kind: 'storm', label: '追踪剑雨', color: '#3ef0e0' },
-      { kind: 'swords', label: '飞剑 +5', color: '#ffd24a' },
+      { kind: 'swords', label: '飞剑 +4', color: '#ffd24a' },
       { kind: 'fusion', label: '剑诀融合', color: '#c68aff' },
       { kind: 'armor', label: '灵甲回春', color: '#38e596' },
     ];
     const rw = rewards[Math.floor(Math.random() * rewards.length)];
     const x = (Math.random() < 0.5 ? -1 : 1) * (2.6 + Math.random() * 1.4);
     const z = -54;
-    const hp = Math.round(95 * (1 + r.distance / 480));
+    const hp = Math.round(135 * (1 + r.distance / 320));
 
     const mesh = buildBreakablePedestal3D(rw.kind);
     mesh.position.set(x, 0, z);
@@ -1683,42 +1683,42 @@ class SwordfrontGame {
     });
   }
 
-  spawnEnemyWave() {
+  spawnEnemyWave(overrideCount = null, forceFastEscort = false) {
     const r = this.run;
     r.waveCount += 1;
-    const scale = 1 + r.distance / 520;
-    const count = Math.min(9, 4 + Math.floor(r.waveCount / 3));
+    const scale = 1 + r.distance / 340 + Math.pow(r.distance / 900, 1.55);
+    const count = overrideCount || Math.min(12, 5 + Math.floor(r.waveCount / 2));
 
     for (let i = 0; i < count; i++) {
       const laneSide = i % 2 === 0 ? -1 : 1;
-      const x = laneSide * (1.05 + Math.random() * 3.85);
-      const z = -52 - Math.floor(i / 2) * 3.1 - Math.random() * 1.5;
+      const x = laneSide * (1.0 + Math.random() * 4.0);
+      const z = (forceFastEscort ? -38 : -52) - Math.floor(i / 2) * 2.8 - Math.random() * 1.4;
 
       let kind = 'soldier';
-      let hp = 36 * scale;
-      let speed = 6.2 + Math.min(3.5, r.distance * 0.002);
+      let hp = 48 * scale;
+      let speed = 7.4 + Math.min(4.8, r.distance * 0.0028);
       let radius = 0.68;
-      let score = 110;
+      let score = 120;
 
       const roll = Math.random();
-      if (i === 0 && r.waveCount % 4 === 0) {
+      if (!forceFastEscort && i === 0 && r.waveCount % 4 === 0) {
         kind = 'jadeCarrier';
-        hp = 78 * scale;
-        speed = 5.4;
+        hp = 105 * scale;
+        speed = 6.3 + Math.min(2.4, r.distance * 0.0015);
         radius = 0.8;
-        score = 260;
-      } else if (roll < 0.24 && r.distance > 70) {
+        score = 280;
+      } else if (!forceFastEscort && roll < 0.28 && r.distance > 45) {
         kind = 'heavy';
-        hp = 132 * scale;
-        speed = 4.7;
+        hp = 185 * scale;
+        speed = 5.6 + Math.min(2.6, r.distance * 0.0018);
         radius = 1.05;
-        score = 240;
-      } else if (roll < 0.48) {
+        score = 270;
+      } else if (forceFastEscort || roll < 0.52) {
         kind = 'crawler';
-        hp = 28 * scale;
-        speed = 8.4;
+        hp = 38 * scale;
+        speed = 10.2 + Math.min(4.2, r.distance * 0.0025);
         radius = 0.65;
-        score = 130;
+        score = 140;
       }
 
       const mesh = buildEnemy3D(kind);
@@ -1761,8 +1761,8 @@ class SwordfrontGame {
     const r = this.run;
     const laneChoices = [-3.45, 0, 3.45];
     const hx = forcedX !== null ? forcedX : laneChoices[Math.floor(Math.random() * laneChoices.length)];
-    const width = 3.75;
-    const duration = 1.65;
+    const width = 3.85;
+    const duration = Math.max(1.18, 1.48 - r.distance * 0.00025);
 
     const escapeDir = hx >= 0 ? -1 : 1;
     const safeX = hx + escapeDir * (width * 0.5 + 1.45);
@@ -1819,8 +1819,8 @@ class SwordfrontGame {
 
   spawnBossShockwave(targetX, targetZ) {
     const r = this.run;
-    const radius = 3.2;
-    const duration = 1.35;
+    const radius = 3.45;
+    const duration = 1.15;
 
     const group = new THREE.Group();
     group.position.set(targetX, 0.05, targetZ);
@@ -1863,9 +1863,9 @@ class SwordfrontGame {
 
     const bossIdx = r.bossKills % BOSS_ROSTER.length;
     const cfg = BOSS_ROSTER[bossIdx];
-    const mult = 1 + r.bossKills * 0.85;
-    const maxHp = Math.round(1450 * mult);
-    const shieldHp = Math.round(450 * mult);
+    const mult = 1 + r.bossKills * 1.05;
+    const maxHp = Math.round(2150 * mult);
+    const shieldHp = Math.round(680 * mult);
 
     const mesh = buildBoss3D(cfg);
     mesh.position.set(0, 0, -44);
@@ -1883,8 +1883,8 @@ class SwordfrontGame {
       shieldHp,
       maxShieldHp: shieldHp,
       activeCoreIdx: 1,
-      coreCycleTimer: 3.8,
-      attackTimer: 2.3,
+      coreCycleTimer: 3.2,
+      attackTimer: 1.85,
       attackCount: 0,
       mesh,
     };
@@ -2184,16 +2184,16 @@ class SwordfrontGame {
         this.pushToast('破阵灵匣 · 万剑追踪风暴!', 'buff');
         this.addFloatText(ped.x, 2.2, ped.z, '万剑追踪风暴!', '#3ef0e0', 22, true);
       } else if (rk === 'swords') {
-        r.swordCount = Math.min(r.maxSwords, r.swordCount + 5);
+        r.swordCount = Math.min(r.maxSwords, r.swordCount + 4);
         this.syncArrayTier();
         this.rebuildLoadoutHUD();
-        this.pushToast('破阵灵匣 · 飞剑 +5', 'gold');
-        this.addFloatText(ped.x, 2.2, ped.z, '飞剑 +5!', '#ffd24a', 22, true);
+        this.pushToast('破阵灵匣 · 飞剑 +4', 'gold');
+        this.addFloatText(ped.x, 2.2, ped.z, '飞剑 +4!', '#ffd24a', 22, true);
       } else if (rk === 'armor') {
-        r.armor = Math.min(r.maxArmor, r.armor + 2);
-        r.hp = Math.min(r.maxHp, r.hp + 25);
-        this.pushToast('破阵灵匣 · 灵甲 +2 · 回血 +25', 'buff');
-        this.addFloatText(ped.x, 2.2, ped.z, '+2灵甲 +25血', '#38e596', 20, true);
+        r.armor = Math.min(r.maxArmor, r.armor + 1);
+        r.hp = Math.min(r.maxHp, r.hp + 18);
+        this.pushToast('破阵灵匣 · 灵甲 +1 · 回血 +18', 'buff');
+        this.addFloatText(ped.x, 2.2, ped.z, '+1灵甲 +18血', '#38e596', 20, true);
       } else {
         const mains = CATALOG_ITEMS.filter((x) => x.cat === 'main' && x.id !== r.mainWeaponId && !r.fusedWeapons.includes(x.id));
         const pick = mains.length ? mains[Math.floor(Math.random() * mains.length)] : CATALOG_ITEMS[Math.floor(Math.random() * CATALOG_ITEMS.length)];
@@ -2879,14 +2879,14 @@ class SwordfrontGame {
       r.breachLeftTimer -= dt;
       if (r.breachLeftTimer <= 0) {
         r.laneLeft = 4;
-        this.hurtCommander(16, '左路防线失守');
+        this.hurtCommander(20, '左路防线失守');
       }
     }
     if (r.breachRightTimer > 0) {
       r.breachRightTimer -= dt;
       if (r.breachRightTimer <= 0) {
         r.laneRight = 4;
-        this.hurtCommander(16, '右路防线失守');
+        this.hurtCommander(20, '右路防线失守');
       }
     }
 
@@ -2979,19 +2979,27 @@ class SwordfrontGame {
       } else {
         if (r.distance >= r.nextWaveDist) {
           this.spawnEnemyWave();
-          r.nextWaveDist = r.distance + Math.max(17, 25 - r.distance * 0.004);
+          r.nextWaveDist = r.distance + Math.max(12.5, 20.5 - r.distance * 0.0055);
         }
         if (r.distance >= r.nextGateDist) {
           this.spawnGatePair();
-          r.nextGateDist = r.distance + 56;
+          r.nextGateDist = r.distance + 58;
         }
         if (r.distance >= r.nextPedestalDist) {
           this.spawnBreakablePedestal();
-          r.nextPedestalDist = r.distance + 48;
+          r.nextPedestalDist = r.distance + 58;
         }
         if (r.distance >= r.nextHazardDist) {
-          this.spawnRedZoneHazard();
-          r.nextHazardDist = r.distance + Math.max(44, 68 - r.distance * 0.01);
+          if (r.distance > 350 && Math.random() < 0.3) {
+            const lanes = [-3.45, 0, 3.45];
+            const safeIdx = Math.floor(Math.random() * 3);
+            lanes.forEach((lx, idx) => {
+              if (idx !== safeIdx) this.spawnRedZoneHazard(lx);
+            });
+          } else {
+            this.spawnRedZoneHazard();
+          }
+          r.nextHazardDist = r.distance + Math.max(30, 52 - r.distance * 0.012);
         }
       }
     }
@@ -3252,7 +3260,7 @@ class SwordfrontGame {
       }
 
       if (Math.abs(e.z - pz) < e.radius + 0.42 && Math.abs(e.x - r.x) < e.radius + 0.42) {
-        this.hurtCommander(e.kind === 'heavy' ? 22 : 13, e.kind === 'heavy' ? '重甲魔将冲撞' : '魔卒近身突袭');
+        this.hurtCommander(e.kind === 'heavy' ? 28 : 17, e.kind === 'heavy' ? '重甲魔将冲撞' : '魔卒近身突袭');
         this.battleRoot.remove(e.mesh);
         r.enemies.splice(i, 1);
         continue;
@@ -3279,29 +3287,32 @@ class SwordfrontGame {
       }
     }
 
-    // 10. Update Boss AI, Telegraph Arm-Raise & Shockwaves
+    // 10. Update Boss AI, Telegraph Arm-Raise, Escorts & Shockwaves
     if (r.boss) {
       const b = r.boss;
       if (b.z < b.targetZ) {
         b.z = Math.min(b.targetZ, b.z + 12 * dt);
       } else {
-        b.phase += dt * 1.1;
-        b.x = Math.sin(b.phase) * 2.85;
+        b.phase += dt * 1.38;
+        b.x = Math.sin(b.phase) * 3.15;
 
         b.coreCycleTimer -= dt;
         if (b.coreCycleTimer <= 0) {
-          b.coreCycleTimer = 3.8;
+          b.coreCycleTimer = 3.2;
           b.activeCoreIdx = (b.activeCoreIdx + 1) % 3;
         }
 
         b.attackTimer -= dt;
         if (b.attackTimer <= 0) {
-          b.attackTimer = 2.85;
+          b.attackTimer = Math.max(1.65, 2.25 - r.bossKills * 0.14);
           b.attackCount += 1;
           if (b.attackCount % 2 === 1) {
             this.spawnRedZoneHazard(THREE.MathUtils.clamp(r.x, -3.5, 3.5));
           } else {
             this.spawnBossShockwave(THREE.MathUtils.clamp(r.x, -3.2, 3.2), pz);
+          }
+          if (b.attackCount % 3 === 0) {
+            this.spawnEnemyWave(2, true);
           }
         }
       }
@@ -3338,7 +3349,7 @@ class SwordfrontGame {
       if (sw.timer <= 0) {
         this.spawnRingBurst(sw.x, 0.25, sw.z, 0xffd24a, sw.radius * 1.25);
         if (Math.hypot(r.x - sw.x, pz - sw.z) <= sw.radius + 0.3) {
-          this.hurtCommander(22, '魔尊震荡波');
+          this.hurtCommander(28, '魔尊震荡波');
         }
         this.battleRoot.remove(sw.group);
         r.shockwaves.splice(i, 1);
@@ -3391,7 +3402,7 @@ class SwordfrontGame {
         this.spawnRingBurst(h.x, 0.35, pz, 0xff3b52, 2.8);
         if (inside) {
           r.consecDodges = 0;
-          this.hurtCommander(24, '天魔红区轰击');
+          this.hurtCommander(30, '天魔红区轰击');
         }
         this.battleRoot.remove(h.group);
         r.hazards.splice(i, 1);
