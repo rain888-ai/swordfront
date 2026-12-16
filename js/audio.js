@@ -79,7 +79,7 @@ export class SoundEngine {
 
   playHit(isShield = false) {
     const now = performance.now();
-    if (now - this.lastHitAt < 48) return;
+    if (now - this.lastHitAt < 68) return;
     this.lastHitAt = now;
     if (isShield) {
       this.tone({ freq: 1320, endFreq: 880, type: 'sine', dur: 0.06, gain: 0.1 });

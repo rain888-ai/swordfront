@@ -22,6 +22,9 @@ import {
   getMat,
   getBasicMat,
   disposeObject3D,
+  getGroundShadowAsset,
+  buildInstancedSwordAsset,
+  buildInstancedProjectileAssets,
   createDetailedSwordMesh,
   buildCommander3D,
   applyCommanderArmorVisual,
@@ -34,6 +37,8 @@ import {
   createSpiritGate3D,
   updateSpiritGateVisual,
   buildEnemy3D,
+  acquireEnemy3D,
+  releaseEnemy3D,
   setEnemyFlash,
   buildBoss3D,
   createRedZoneTexture,
@@ -52,16 +57,14 @@ function markShared(geo) {
   return geo;
 }
 const SHARED_GEO = {
-  projTip: markShared(new THREE.ConeGeometry(0.14, 0.92, 4)),
-  projTail: markShared(new THREE.ConeGeometry(0.2, 2.35, 4)),
-  projArc: markShared(new THREE.TorusGeometry(0.46, 0.065, 5, 10, Math.PI * 0.72)),
-  blastHead: markShared(new THREE.OctahedronGeometry(0.32, 0)),
-  blastTail: markShared(new THREE.ConeGeometry(0.26, 2.4, 5)),
-  wheelOuter: markShared(new THREE.TorusGeometry(0.58, 0.095, 5, 14)),
-  wheelInner: markShared(new THREE.TorusGeometry(0.38, 0.05, 4, 10)),
   burstBox: markShared(new THREE.BoxGeometry(0.17, 0.17, 0.17)),
   burstRing: markShared(new THREE.RingGeometry(0.75, 1.0, 20)),
-  enemyRing: markShared(new THREE.RingGeometry(0.82, 0.96, 16)),
+  hazardStrip: markShared(new THREE.PlaneGeometry(3.85, 52).rotateX(-Math.PI / 2)),
+  hazardSweep: markShared(new THREE.PlaneGeometry(4.01, 0.34).rotateX(-Math.PI / 2)),
+  safeStrip: markShared(new THREE.PlaneGeometry(2.55, 28).rotateX(-Math.PI / 2)),
+  shockOuter: markShared(new THREE.RingGeometry(3.27, 3.45, 28).rotateX(-Math.PI / 2)),
+  shockFill: markShared(new THREE.CircleGeometry(3.45, 28).rotateX(-Math.PI / 2)),
+  shockGold: markShared(new THREE.RingGeometry(3.17, 3.52, 28).rotateX(-Math.PI / 2)),
 };
 
 function defaultSave() {
@@ -135,6 +138,7 @@ class SwordfrontGame {
     const ref = document.referrer || '';
     const isIosWebView = /(iPhone|iPad|iPod)/i.test(ua) && !/Safari\//i.test(ua);
     const forceInApp = /[?&]inapp=x\b/i.test(window.location.search || '');
+    this.showPerfOverlay = /[?&]perf=1\b/i.test(window.location.search || '');
     this.isInAppX =
       forceInApp ||
       isIosWebView ||
@@ -240,42 +244,33 @@ class SwordfrontGame {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
-    this.renderer.shadowMap.enabled = this.save.settings.quality !== 'low';
-    this.renderer.shadowMap.type = this.isMobile ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
+    this.renderer.toneMappingExposure = 1.08;
+    // Use crisp 1-draw-call instanced blob shadows (shadowInst) instead of a full second PCF shadow-map pass
+    this.renderer.shadowMap.enabled = false;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x5c85b8, 0.0076);
+    this.scene.fog = new THREE.FogExp2(0xb6daf2, 0.0028);
 
-    // GLSL Golden-Hour Xianxia Sunrise Sky Dome
+    // GLSL Sunlit Sky Dome + Panoramic Xianxia Horizon Vista
     this.sky = createXianxiaSkyDome(this.scene);
 
-    this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 180);
+    this.camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 210);
     this.camera.position.set(0, 8.8, 16.2);
     this.camera.lookAt(0, 0.85, -3.6);
 
-    // Rich Brawl/Genshin Stylized 3-Point Daylight Rig (Warm Golden Key + Cool Sky Fill + Cyan Rim!)
-    this.hemiLight = new THREE.HemisphereLight(0xfff4d9, 0x3a5d8a, 1.48);
+    // Harmonious Sunlit Daylight Rig (Crisp Warm Sun + Airy Sky Hemisphere + Gentle Cyan Rim)
+    this.hemiLight = new THREE.HemisphereLight(0xf6fcff, 0x5c84a8, 1.56);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xffefc2, 2.55);
-    this.sunLight.position.set(-16, 26, 14);
-    this.sunLight.castShadow = true;
-    const shSize = this.isMobile ? 512 : 1024;
-    this.sunLight.shadow.mapSize.set(shSize, shSize);
-    this.sunLight.shadow.camera.near = 4;
-    this.sunLight.shadow.camera.far = 72;
-    this.sunLight.shadow.camera.left = -13;
-    this.sunLight.shadow.camera.right = 13;
-    this.sunLight.shadow.camera.top = 24;
-    this.sunLight.shadow.camera.bottom = -16;
-    this.sunLight.shadow.bias = -0.001;
+    this.sunLight = new THREE.DirectionalLight(0xfff7e2, 2.38);
+    this.sunLight.position.set(-16, 28, 14);
+    this.sunLight.castShadow = false;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
     this.sunLight.target.position.set(0, 0, -6);
 
-    this.rimLight = new THREE.DirectionalLight(0x52f8eb, 1.15);
-    this.rimLight.position.set(15, 9, -18);
+    this.rimLight = new THREE.DirectionalLight(0x7af4ff, 0.86);
+    this.rimLight.position.set(15, 10, -18);
     this.scene.add(this.rimLight);
 
     // Shared procedural hazard & safe-corridor textures
@@ -283,14 +278,14 @@ class SwordfrontGame {
     this.safeLeftTex = createSafeEscapeTexture(-1);
     this.safeRightTex = createSafeEscapeTexture(1);
 
-    // Celestial Lapis-Jade Sky-Bridge World
+    // Clean Celestial Slate Sky-Bridge + Lush Batched Xianxia Flanking Scenery
     this.env = buildSkyBridgeEnvironment(this.scene);
 
     // Dynamic Gameplay Entity Root
     this.battleRoot = new THREE.Group();
     this.scene.add(this.battleRoot);
 
-    // Commander + Smooth World-Space Dynamic Cloth Scarf & Slipstream Sword Wakes!
+    // Commander + Smooth World-Space Dynamic Cloth Scarf & Slipstream Wakes!
     this.playerZ = 3.2;
     this.commander = buildCommander3D();
     this.commander.position.set(0, 0, this.playerZ);
@@ -301,31 +296,89 @@ class SwordfrontGame {
     this.wakeRight = new DynamicRibbon3D({ segments: 14, widthStart: 0.14, widthEnd: 0.01, color: 0x3ef0e0, opacity: 0.68, additive: true });
     this.scene.add(this.scarfRibbon.mesh, this.wakeLeft.mesh, this.wakeRight.mesh);
 
-    // 36 Orbiting/Winged Flying Swords (Never cast heavy shadows to keep 60fps on mobile!)
-    this.flyingSwordPool = [];
-    this.swordArrayGroup = new THREE.Group();
-    this.scene.add(this.swordArrayGroup);
-    for (let i = 0; i < 36; i++) {
-      const holder = new THREE.Group();
-      const sw = createDetailedSwordMesh({
-        bladeHex: 0x3ef0e0,
-        coreHex: 0xffffff,
-        guardHex: 0xffd24a,
-        length: 1.08,
-        width: 0.18,
-        glow: 0.78,
-      });
-      sw.rotation.x = -Math.PI / 2;
-      sw.traverse((ch) => { if (ch.isMesh) ch.castShadow = false; });
-      holder.add(sw);
-      holder.userData.blade = sw;
-      holder.visible = false;
-      this.swordArrayGroup.add(holder);
-      this.flyingSwordPool.push(holder);
+    // Reusable scratch transform & color helpers (ZERO per-frame object allocations!)
+    this._dummyObj = new THREE.Object3D();
+    this._tmpColor = new THREE.Color(0xffffff);
+
+    const makeInstPool = (geo, mat, maxCount, colored = false) => {
+      const im = new THREE.InstancedMesh(geo, mat, maxCount);
+      im.frustumCulled = false;
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      const id = new THREE.Matrix4();
+      const white = new THREE.Color(0xffffff);
+      for (let i = 0; i < maxCount; i++) {
+        im.setMatrixAt(i, id);
+        if (colored) im.setColorAt(i, white);
+      }
+      im.count = 0;
+      this.scene.add(im);
+      return im;
+    };
+
+    // 1. ALL 36 Orbiting Flying Swords -> 1 Single InstancedMesh Draw Call (down from 324!)
+    const swAsset = buildInstancedSwordAsset();
+    this.flyingSwordInst = makeInstPool(swAsset.geometry, swAsset.material, 36, false);
+
+    // 2. ALL 160 Active Projectiles -> 3 InstancedMesh Draw Calls (down from 300+!)
+    const projAssets = buildInstancedProjectileAssets();
+    this.projCoreInst = makeInstPool(projAssets.coreGeo, getBasicMat(0xffffff, 1, false, false), 160, false);
+    const projAuraMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    projAuraMat.userData.shared = true;
+    this.projAuraInst = makeInstPool(projAssets.auraGeo, projAuraMat, 160, true);
+    this.projWheelInst = makeInstPool(projAssets.wheelGeo, projAuraMat, 24, true);
+
+    // 3. ALL 96 Impact Sparks & 24 Shockwave Rings -> 2 InstancedMesh Draw Calls!
+    const vfxInstMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    vfxInstMat.userData.shared = true;
+    this.burstInst = makeInstPool(SHARED_GEO.burstBox, vfxInstMat, 96, true);
+    this.ringInst = makeInstPool(SHARED_GEO.burstRing, vfxInstMat, 24, true);
+
+    // 3b. ALL Ground Blob Shadows (Commander + Enemies + Boss) -> 1 Single InstancedMesh Draw Call!
+    const shAsset = getGroundShadowAsset();
+    this.shadowInst = makeInstPool(shAsset.geometry, shAsset.material, 36, false);
+    this._dummyObj.position.set(0, 0.035, this.playerZ);
+    this._dummyObj.rotation.set(0, 0, 0);
+    this._dummyObj.scale.setScalar(1.05);
+    this._dummyObj.updateMatrix();
+    this.shadowInst.setMatrixAt(0, this._dummyObj.matrix);
+    this.shadowInst.count = 1;
+    this.shadowInst.instanceMatrix.needsUpdate = true;
+
+    // 4. ALL Chain-Lightning Bolts -> 1 Single Dynamic LineSegments Buffer (ZERO runtime allocs!)
+    const maxLightningVerts = 24 * 5 * 2;
+    this.lightningGeo = new THREE.BufferGeometry();
+    this.lightningPosAttr = new THREE.BufferAttribute(new Float32Array(maxLightningVerts * 3), 3);
+    this.lightningPosAttr.setUsage(THREE.DynamicDrawUsage);
+    this.lightningGeo.setAttribute('position', this.lightningPosAttr);
+    this.lightningGeo.setDrawRange(0, 0);
+    this.lightningGeo.userData = { shared: true };
+    const lMat = new THREE.LineBasicMaterial({ color: 0xd496ff, transparent: true, opacity: 0.92 });
+    lMat.userData = { shared: true };
+    this.lightningMesh = new THREE.LineSegments(this.lightningGeo, lMat);
+    this.lightningMesh.frustumCulled = false;
+    this.scene.add(this.lightningMesh);
+
+    // Pre-warm batched enemy blueprints & pools at startup (zero mid-battle geometry stall!)
+    for (const k of ['soldier', 'crawler', 'heavy', 'jadeCarrier']) {
+      releaseEnemy3D(k, acquireEnemy3D(k));
     }
 
     this.companionGroup = new THREE.Group();
     this.scene.add(this.companionGroup);
+    this.cacheHudRefs();
   }
 
   handleResize() {
@@ -336,11 +389,11 @@ class SwordfrontGame {
     this.viewH = h;
     const q = this.save.settings.quality;
     const baseCap = this.isMobile
-      ? (q === 'high' ? 1.5 : q === 'med' ? 1.25 : 1.0)
+      ? (q === 'high' ? 1.45 : q === 'med' ? 1.2 : 1.0)
       : (q === 'high' ? 2.0 : q === 'med' ? 1.4 : 1.0);
     const dpr = Math.max(0.85, Math.min(window.devicePixelRatio || 1, baseCap) * this.dprScale);
 
-    this.renderer.shadowMap.enabled = q !== 'low';
+    this.renderer.shadowMap.enabled = false;
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h, false);
 
@@ -1237,13 +1290,33 @@ class SwordfrontGame {
     while (this.battleRoot.children.length > 0) {
       const ch = this.battleRoot.children[0];
       this.battleRoot.remove(ch);
-      disposeObject3D(ch);
+      if (ch.userData && ch.userData.pooled && ch.userData.kind) {
+        releaseEnemy3D(ch.userData.kind, ch);
+      } else {
+        disposeObject3D(ch);
+      }
     }
     while (this.companionGroup.children.length > 0) {
       const ch = this.companionGroup.children[0];
       this.companionGroup.remove(ch);
       disposeObject3D(ch);
     }
+    if (this.projCoreInst) this.projCoreInst.count = 0;
+    if (this.projAuraInst) this.projAuraInst.count = 0;
+    if (this.projWheelInst) this.projWheelInst.count = 0;
+    if (this.burstInst) this.burstInst.count = 0;
+    if (this.ringInst) this.ringInst.count = 0;
+    if (this.flyingSwordInst) this.flyingSwordInst.count = 0;
+    if (this.shadowInst) {
+      this._dummyObj.position.set(0, 0.035, this.playerZ);
+      this._dummyObj.rotation.set(0, 0, 0);
+      this._dummyObj.scale.setScalar(1.05);
+      this._dummyObj.updateMatrix();
+      this.shadowInst.setMatrixAt(0, this._dummyObj.matrix);
+      this.shadowInst.count = 1;
+      this.shadowInst.instanceMatrix.needsUpdate = true;
+    }
+    if (this.lightningGeo) this.lightningGeo.setDrawRange(0, 0);
     this.floatTexts = [];
     this.hitMarkers = [];
   }
@@ -1364,11 +1437,35 @@ class SwordfrontGame {
       hazards: [],
       shockwaves: [],
       lightningFx: [],
-      particles: [],
+      bursts: [],
+      rings: [],
       ultFx: [],
       boss: null,
       chest: null,
     };
+
+    // Optional ?stress=1 QA preset: jump directly into late-game 36-sword + 4-weapon + 贯日印 split load!
+    if (/[?&]stress=1\b/i.test(window.location.search || '')) {
+      this.run.swordCount = 36;
+      this.run.distance = 620;
+      this.run.nextBossDist = 1150;
+      this.run.nextMilestoneDist = 800;
+      this.run.nextWaveDist = 621;
+      this.run.nextGateDist = 638;
+      this.run.nextPedestalDist = 655;
+      this.run.nextHazardDist = 665;
+      this.run.waveCount = 24;
+      this.run.fusedWeapons = ['chiyan', 'zixiao', 'taiji'];
+      this.run.splitCount = 1;
+      this.run.rateAdd = 0.45;
+      this.run.overclockTimer = 12;
+      this.run.stormTimer = 12;
+    }
+
+    this._hudCache = {};
+    this._hudAccum = 0;
+    this.avgFrameMs = 16.7;
+    this.slowFrameAccum = 0;
 
     this.targetX = 0;
     this.commander.position.set(0, 0, this.playerZ);
@@ -1382,7 +1479,7 @@ class SwordfrontGame {
     this.applyRealmVisuals(0);
     this.syncArrayTier(true);
     this.rebuildLoadoutHUD();
-    this.updateBattleHUD();
+    this.updateBattleHUD(null, true);
 
     this.screen = 'match';
     this.paused = false;
@@ -1414,6 +1511,9 @@ class SwordfrontGame {
     this.sky.skyMat.uniforms.uTopColor.value.setHex(realm.skyTop);
     this.sky.skyMat.uniforms.uMidColor.value.setHex(realm.skyMid);
     this.sky.skyMat.uniforms.uHorizonColor.value.setHex(realm.skyHor);
+    if (this.sky.vistaMat) {
+      this.sky.vistaMat.color.setHex(realm.vistaTint ?? 0xffffff);
+    }
     this.env.cyanLineMat.color.setHex(realm.glowHex);
     this.env.cyanLineMat.emissive.setHex(realm.glowHex);
     document.getElementById('stageNameText').textContent = realm.name;
@@ -1458,14 +1558,9 @@ class SwordfrontGame {
     }
     r.arrayRank = tier.rank;
 
-    const bladeMat = getMat(tier.bladeHex, { emissive: tier.bladeHex, emissiveIntensity: 0.78 });
-    for (let i = 0; i < this.flyingSwordPool.length; i++) {
-      const holder = this.flyingSwordPool[i];
-      holder.visible = i < r.swordCount;
-      if (holder.visible && holder.userData.blade) {
-        holder.userData.blade.children[0].material = bladeMat;
-        holder.userData.blade.children[1].material = bladeMat;
-      }
+    if (this.flyingSwordInst) {
+      this.flyingSwordInst.count = Math.min(36, r.swordCount);
+      this.flyingSwordInst.material.emissive.setHex(tier.bladeHex);
     }
   }
 
@@ -1750,7 +1845,12 @@ class SwordfrontGame {
     const r = this.run;
     r.waveCount += 1;
     const scale = 1 + r.distance / 340 + Math.pow(r.distance / 900, 1.55);
-    const count = overrideCount || Math.min(12, 5 + Math.floor(r.waveCount / 2));
+    const desired = overrideCount || Math.min(12, 5 + Math.floor(r.waveCount / 2));
+    const maxLive = this.isMobile ? 20 : 28;
+    const available = Math.max(0, maxLive - r.enemies.length);
+    if (available <= 0) return;
+    const count = Math.min(desired, available);
+    const hpCompensate = desired > count ? desired / count : 1;
 
     for (let i = 0; i < count; i++) {
       const laneSide = i % 2 === 0 ? -1 : 1;
@@ -1758,7 +1858,7 @@ class SwordfrontGame {
       const z = (forceFastEscort ? -38 : -52) - Math.floor(i / 2) * 2.8 - Math.random() * 1.4;
 
       let kind = 'soldier';
-      let hp = 48 * scale;
+      let hp = 48 * scale * hpCompensate;
       let speed = 7.4 + Math.min(4.8, r.distance * 0.0028);
       let radius = 0.68;
       let score = 120;
@@ -1766,36 +1866,27 @@ class SwordfrontGame {
       const roll = Math.random();
       if (!forceFastEscort && i === 0 && r.waveCount % 4 === 0) {
         kind = 'jadeCarrier';
-        hp = 105 * scale;
+        hp = 105 * scale * hpCompensate;
         speed = 6.3 + Math.min(2.4, r.distance * 0.0015);
         radius = 0.8;
         score = 280;
       } else if (!forceFastEscort && roll < 0.28 && r.distance > 45) {
         kind = 'heavy';
-        hp = 185 * scale;
+        hp = 185 * scale * hpCompensate;
         speed = 5.6 + Math.min(2.6, r.distance * 0.0018);
         radius = 1.05;
         score = 270;
       } else if (forceFastEscort || roll < 0.52) {
         kind = 'crawler';
-        hp = 38 * scale;
+        hp = 38 * scale * hpCompensate;
         speed = 10.2 + Math.min(4.2, r.distance * 0.0025);
         radius = 0.65;
         score = 140;
       }
 
-      const mesh = buildEnemy3D(kind);
+      const mesh = acquireEnemy3D(kind);
       mesh.position.set(x, 0, z);
       this.battleRoot.add(mesh);
-
-      const ring = new THREE.Mesh(
-        SHARED_GEO.enemyRing,
-        getBasicMat(kind === 'jadeCarrier' ? 0x1fd8cc : 0xe87b22, 0.55, true)
-      );
-      ring.scale.setScalar(radius);
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.y = 0.03;
-      mesh.add(ring);
 
       r.enemies.push({
         kind,
@@ -1835,16 +1926,14 @@ class SwordfrontGame {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(width, 52), stripMat);
-    strip.rotation.x = -Math.PI / 2;
+    const strip = new THREE.Mesh(SHARED_GEO.hazardStrip, stripMat);
     strip.position.set(hx, 0.045, -18);
     group.add(strip);
 
     const sweepLine = new THREE.Mesh(
-      new THREE.PlaneGeometry(width + 0.16, 0.34),
+      SHARED_GEO.hazardSweep,
       getBasicMat(0xffe45e, 1, true)
     );
-    sweepLine.rotation.x = -Math.PI / 2;
     sweepLine.position.set(hx, 0.06, -38);
     group.add(sweepLine);
 
@@ -1857,8 +1946,7 @@ class SwordfrontGame {
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      safeStrip = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 28), safeMat);
-      safeStrip.rotation.x = -Math.PI / 2;
+      safeStrip = new THREE.Mesh(SHARED_GEO.safeStrip, safeMat);
       safeStrip.position.set(safeX, 0.042, -6);
       group.add(safeStrip);
     }
@@ -1888,25 +1976,22 @@ class SwordfrontGame {
     group.position.set(targetX, 0.05, targetZ);
 
     const outerRing = new THREE.Mesh(
-      new THREE.RingGeometry(radius - 0.18, radius, 36),
+      SHARED_GEO.shockOuter,
       new THREE.MeshBasicMaterial({ color: 0xff495c, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
     );
-    outerRing.rotation.x = -Math.PI / 2;
     group.add(outerRing);
 
     const fillDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(radius, 36),
+      SHARED_GEO.shockFill,
       new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
     );
-    fillDisc.rotation.x = -Math.PI / 2;
     fillDisc.scale.setScalar(0.05);
     group.add(fillDisc);
 
     const goldRing = new THREE.Mesh(
-      new THREE.RingGeometry(radius * 0.92, radius * 1.02, 36),
+      SHARED_GEO.shockGold,
       new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
     );
-    goldRing.rotation.x = -Math.PI / 2;
     goldRing.scale.setScalar(0.05);
     group.add(goldRing);
 
@@ -2000,22 +2085,20 @@ class SwordfrontGame {
   }
 
   spawnLightningArc(x1, y1, z1, x2, y2, z2) {
+    if (!this.run) return;
+    if (this.run.lightningFx.length >= 24) this.run.lightningFx.shift();
+    const steps = 5;
     const pts = [];
-    const steps = 6;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const jitter = i === 0 || i === steps ? 0 : 0.45;
-      pts.push(new THREE.Vector3(
+      pts.push(
         THREE.MathUtils.lerp(x1, x2, t) + (Math.random() - 0.5) * jitter,
         THREE.MathUtils.lerp(y1, y2, t) + (Math.random() - 0.5) * jitter,
         THREE.MathUtils.lerp(z1, z2, t)
-      ));
+      );
     }
-    const geo = new THREE.BufferGeometry().setFromPoints(pts);
-    const mat = new THREE.LineBasicMaterial({ color: 0xc982ff, transparent: true, opacity: 1.0 });
-    const line = new THREE.Line(geo, mat);
-    this.battleRoot.add(line);
-    this.run.lightningFx.push({ line, geo, mat, age: 0, maxAge: 0.16 });
+    this.run.lightningFx.push({ pts, age: 0, maxAge: 0.14 });
   }
 
   fireSwordVolleys() {
@@ -2117,50 +2200,11 @@ class SwordfrontGame {
   }) {
     const r = this.run;
     if (!r) return;
-    const maxProj = this.isMobile ? 85 : 115;
+    const maxProj = this.isMobile ? 120 : 156;
     if (r.projectiles.length >= maxProj) {
-      const oldest = r.projectiles.shift();
-      if (oldest) this.battleRoot.remove(oldest.mesh);
+      if (isSplit) return;
+      r.projectiles.shift();
     }
-
-    const group = new THREE.Group();
-    const outerMat = getBasicMat(color, 0.92, false, false);
-    const glowMat = getBasicMat(color, 0.86, true, true);
-    const coreMat = getBasicMat(0xffffff, 1, false, false);
-
-    if (pattern === 'wheel') {
-      const ring = new THREE.Mesh(SHARED_GEO.wheelOuter, glowMat);
-      ring.rotation.x = Math.PI / 2;
-      const inner = new THREE.Mesh(SHARED_GEO.wheelInner, coreMat);
-      inner.rotation.x = Math.PI / 2;
-      group.add(ring, inner);
-    } else if (pattern === 'blast') {
-      const head = new THREE.Mesh(SHARED_GEO.blastHead, coreMat);
-      head.scale.set(0.85, 0.85, 2.2);
-      const trail = new THREE.Mesh(SHARED_GEO.blastTail, outerMat);
-      trail.rotation.x = Math.PI / 2;
-      trail.position.z = 1.1;
-      group.add(head, trail);
-    } else {
-      const tip = new THREE.Mesh(SHARED_GEO.projTip, coreMat);
-      tip.rotation.x = -Math.PI / 2;
-      tip.position.z = -0.35;
-      const tail = new THREE.Mesh(SHARED_GEO.projTail, outerMat);
-      tail.rotation.x = Math.PI / 2;
-      tail.position.z = 1.05;
-      group.add(tip, tail);
-      // Luminous crescent sword-qi shock-arc on primary blades (100% shared geo/mat!)
-      if (!isSplit && (this.perfScale > 0.6 || homing)) {
-        const arc = new THREE.Mesh(SHARED_GEO.projArc, glowMat);
-        arc.rotation.set(-Math.PI / 2, 0, Math.PI * 0.14);
-        arc.position.z = -0.05;
-        group.add(arc);
-      }
-    }
-
-    group.position.set(x, 1.05, z);
-    group.rotation.y = Math.atan2(-vx, -vz);
-    this.battleRoot.add(group);
 
     r.projectiles.push({
       x,
@@ -2168,6 +2212,7 @@ class SwordfrontGame {
       startZ: z,
       vx,
       vz,
+      rotY: Math.atan2(-vx, -vz),
       dmg,
       color,
       pierce,
@@ -2179,7 +2224,6 @@ class SwordfrontGame {
       isSplit,
       homing,
       hitSet: new Set(),
-      mesh: group,
     });
   }
 
@@ -2296,7 +2340,11 @@ class SwordfrontGame {
 
     this.sound.playHit(false);
     this.spawnHitMarker(enemy.x, 1.15, enemy.z, isCrit);
-    this.spawnBurst(enemy.x, 1.0, enemy.z, isCrit ? 0xffd24a : 0x3ef0e0, 3);
+    const now = performance.now();
+    if (isCrit || !this.lastHitBurstAt || now - this.lastHitBurstAt >= 42) {
+      this.lastHitBurstAt = now;
+      this.spawnBurst(enemy.x, 1.0, enemy.z, isCrit ? 0xffd24a : 0x3ef0e0, isCrit ? 4 : 2);
+    }
     this.addFloatText(enemy.x, 1.65, enemy.z, `${Math.round(dmg)}`, isCrit ? '#ffd24a' : '#ffffff', isCrit ? 20 : 15);
 
     if (enemy.hp <= 0) {
@@ -2309,7 +2357,8 @@ class SwordfrontGame {
     const idx = r.enemies.indexOf(enemy);
     if (idx === -1) return;
     r.enemies.splice(idx, 1);
-    this.removeBattleObj(enemy.mesh);
+    this.battleRoot.remove(enemy.mesh);
+    releaseEnemy3D(enemy.kind, enemy.mesh);
 
     this.spawnBurst(enemy.x, 0.9, enemy.z, enemy.kind === 'jadeCarrier' ? 0x3ef0e0 : 0xff5a3c, 10);
     this.spawnRingBurst(enemy.x, 0.12, enemy.z, enemy.kind === 'jadeCarrier' ? 0x3ef0e0 : 0xffc842, 1.85);
@@ -2743,7 +2792,8 @@ class SwordfrontGame {
     }
 
     if (this.screen === 'match' && this.run) {
-      if (!this.paused) {
+      if (!this.paused && !this._perfFreeze) {
+        this._pausedRendered = false;
         // Rolling Adaptive FPS Guard: automatically trims particle density & DPR if mobile frame times dip
         this.avgFrameMs = this.avgFrameMs * 0.92 + frameMs * 0.08;
         if (this.avgFrameMs > 27) {
@@ -2763,9 +2813,42 @@ class SwordfrontGame {
         const timeScale = this.run.slowMoTimer > 0 ? 0.42 : 1.0;
         if (this.run.slowMoTimer > 0) this.run.slowMoTimer -= rawDt;
         this.stepBattle(rawDt * timeScale, rawDt, now * 0.001);
+        this.renderer.render(this.scene, this.camera);
+        this._perfSampleAccum = (this._perfSampleAccum || 0) + rawDt;
+        if (this._perfSampleAccum >= 0.4) {
+          this._perfSampleAccum = 0;
+          const info = this.renderer.info;
+          const pf = {
+            fps: Math.round(1000 / Math.max(1, this.avgFrameMs)),
+            calls: info.render.calls,
+            tris: info.render.triangles,
+            geos: info.memory.geometries,
+            enemies: this.run.enemies.length,
+            projs: this.run.projectiles.length,
+            swords: this.run.swordCount,
+          };
+          window.__sfPerf = pf;
+          if (this.showPerfOverlay) {
+            if (!this._perfEl) {
+              const el = document.createElement('div');
+              el.id = 'perfHud';
+              el.style.cssText = 'position:fixed;left:8px;top:94px;z-index:99;padding:3px 7px;background:rgba(6,14,26,0.82);color:#3ef0e0;font:700 11px monospace;cursor:pointer;border:1px solid rgba(62,240,224,0.35);';
+              el.addEventListener('click', () => {
+                this._perfFreeze = !this._perfFreeze;
+                this._pausedRendered = false;
+              });
+              document.body.appendChild(el);
+              this._perfEl = el;
+            }
+            this._perfEl.textContent = `FPS:${pf.fps} DC:${pf.calls} Tris:${Math.round(pf.tris / 1000)}k Geo:${pf.geos} E:${pf.enemies} P:${pf.projs} S:${pf.swords}`;
+          }
+        }
+        this.renderInkOverlay();
+      } else if (!this._pausedRendered) {
+        this._pausedRendered = true;
+        this.renderer.render(this.scene, this.camera);
+        this.renderInkOverlay();
       }
-      this.renderer.render(this.scene, this.camera);
-      this.renderInkOverlay();
     }
 
     requestAnimationFrame((t) => this.loop(t));
@@ -2816,17 +2899,18 @@ class SwordfrontGame {
     this.wakeLeft.update(r.x - 0.34, 0.28 + bobY, pz + 0.42, r.speed, elapsedSec, realDt);
     this.wakeRight.update(r.x + 0.34, 0.28 + bobY, pz + 0.42, r.speed, elapsedSec, realDt);
 
-    // 2. 36 Orbiting Flying Swords — Sleek Curved Lotus-Wing Halo (万剑莲花翅阵)!
-    const bladeScale = r.swordCount > 24 ? 0.78 : r.swordCount > 12 ? 0.88 : 1.0;
-    for (let i = 0; i < r.swordCount; i++) {
-      const holder = this.flyingSwordPool[i];
+    // 2. 36 Orbiting Flying Swords — Single-Draw-Call InstancedMesh Lotus-Wing Halo (万剑莲花翅阵)!
+    const swCount = Math.min(36, r.swordCount);
+    const bladeScale = swCount > 24 ? 0.62 : swCount > 12 ? 0.68 : 0.74;
+    const sDum = this._dummyObj;
+    const swYaw = aimYaw * 0.78 + bank * 0.45;
+    for (let i = 0; i < swCount; i++) {
       let ox = 0;
       let oy = 1.1;
       let oz = pz;
       let cantZ = 0;
       const thrust = Math.max(0, Math.sin(elapsedSec * 15 - i * 0.55)) * 0.34;
       if (i < 12) {
-        // Inner Vanguard Crescent Wing (6 sleek pairs framing Commander)
         const side = i % 2 === 0 ? -1 : 1;
         const rank = Math.floor(i / 2) + 1;
         ox = side * (0.82 + rank * 0.3);
@@ -2834,7 +2918,6 @@ class SwordfrontGame {
         oz = pz + 0.26 + rank * 0.15 - thrust * 0.85;
         cantZ = -side * (0.1 + rank * 0.04);
       } else if (i < 24) {
-        // Outer Celestial Lotus Feather Wing (6 swept-back pairs)
         const j = i - 12;
         const side = j % 2 === 0 ? -1 : 1;
         const rank = Math.floor(j / 2) + 1;
@@ -2843,20 +2926,22 @@ class SwordfrontGame {
         oz = pz + 0.62 + rank * 0.13 - thrust * 0.72;
         cantZ = -side * (0.18 + rank * 0.05);
       } else {
-        // Crown Wheel Halo (up to 12 swords revolving cleanly behind Commander's back)
         const j = i - 24;
-        const total = Math.max(1, r.swordCount - 24);
+        const total = Math.max(1, swCount - 24);
         const ang = elapsedSec * 1.45 + (j / total) * Math.PI * 2;
         ox = Math.cos(ang) * 1.48;
         oy = 2.08 + Math.sin(ang) * 0.72;
         oz = pz + 0.94 - thrust * 0.55;
         cantZ = -Math.cos(ang) * 0.32;
       }
-      holder.position.set(r.x + ox, oy, oz);
-      holder.scale.setScalar(bladeScale);
-      holder.rotation.y = aimYaw * 0.78 + bank * 0.45;
-      holder.rotation.z = bank * 0.65 + cantZ;
+      sDum.position.set(r.x + ox, oy, oz);
+      sDum.rotation.set(0, swYaw, bank * 0.65 + cantZ);
+      sDum.scale.setScalar(bladeScale);
+      sDum.updateMatrix();
+      this.flyingSwordInst.setMatrixAt(i, sDum.matrix);
     }
+    this.flyingSwordInst.count = swCount;
+    this.flyingSwordInst.instanceMatrix.needsUpdate = true;
 
     // Animate Retainers & Tangent-Steering Spirit Beasts (Never Sliding Sideways!)
     if (r.retainerMeshes) {
@@ -2913,12 +2998,18 @@ class SwordfrontGame {
       if (seg.position.z > 35) seg.position.z -= totalBridgeSpan;
     }
     for (const puff of this.env.clouds) {
-      puff.position.z += advance * 0.55;
-      if (puff.position.z > 28) puff.position.z -= 180;
+      puff.position.z += advance * 0.36;
+      if (puff.position.z > 28) puff.position.z -= 198;
     }
     for (const isl of this.env.islands) {
-      isl.position.z += advance * 0.42;
-      if (isl.position.z > 32) isl.position.z -= 203;
+      isl.position.z += advance;
+      if (isl.position.z > 30) isl.position.z -= 224;
+    }
+    if (this.env.farPeaks) {
+      for (const pk of this.env.farPeaks) {
+        pk.position.z += advance * 0.44;
+        if (pk.position.z > 36) pk.position.z -= 224;
+      }
     }
     if (this.env.motes) {
       const posAttr = this.env.motes.geometry.attributes.position;
@@ -2936,7 +3027,10 @@ class SwordfrontGame {
       posAttr.needsUpdate = true;
     }
     if (this.env.cloudSeaTex) {
-      this.env.cloudSeaTex.offset.y -= advance * 0.012;
+      this.env.cloudSeaTex.offset.y -= advance * 0.01;
+    }
+    if (this.env.waterfallTex) {
+      this.env.waterfallTex.offset.y += realDt * 0.92;
     }
     this.redZoneTex.offset.y += realDt * 2.6;
     this.safeLeftTex.offset.y += realDt * 1.4;
@@ -3126,9 +3220,10 @@ class SwordfrontGame {
       }
     }
 
-    // 7. Update Projectiles (Including Homing Curve Steering!) & Collisions
+    // 7. Update Projectiles (Deferred Splits + O(N) In-Place Compaction -> ZERO Frozen Bullets!)
     const maxTravel = this.getEffectiveRange() * 2.45;
-    for (let i = r.projectiles.length - 1; i >= 0; i--) {
+    const pendingSplits = [];
+    for (let i = 0; i < r.projectiles.length; i++) {
       const p = r.projectiles[i];
 
       if (p.homing) {
@@ -3136,20 +3231,20 @@ class SwordfrontGame {
         if (target) {
           const desiredVx = THREE.MathUtils.clamp((target.x - p.x) * 8.5, -24, 24);
           p.vx += (desiredVx - p.vx) * Math.min(1, dt * 9);
-          p.mesh.rotation.y = Math.atan2(-p.vx, -p.vz);
+          p.rotY = Math.atan2(-p.vx, -p.vz);
         }
       }
 
       p.x += p.vx * dt;
       p.z += p.vz * dt;
-      p.mesh.position.set(p.x, 1.05, p.z);
-      if (p.pattern === 'wheel') p.mesh.rotation.y += dt * 14;
+      if (p.pattern === 'wheel') p.rotY += dt * 14;
 
       let removeProj = Math.abs(p.startZ - p.z) > maxTravel || Math.abs(p.x) > 7.5;
 
       // Shoot Math Gates
       if (!removeProj) {
-        for (const g of r.gates) {
+        for (let gi = 0; gi < r.gates.length; gi++) {
+          const g = r.gates[gi];
           if (g.claimed || g.spec.kind !== 'math') continue;
           if (Math.abs(p.z - g.z) < 0.85 && Math.abs(p.x - g.x) < g.width * 0.46) {
             g.spec.hitProgress += 1;
@@ -3182,7 +3277,7 @@ class SwordfrontGame {
       if (!removeProj) {
         for (let k = r.pedestals.length - 1; k >= 0; k--) {
           const ped = r.pedestals[k];
-          if (Math.abs(p.z - ped.z) < 1.05 && Math.abs(p.x - ped.x) < 1.1) {
+          if (ped && Math.abs(p.z - ped.z) < 1.05 && Math.abs(p.x - ped.x) < 1.1) {
             this.damagePedestal(ped, p.dmg);
             removeProj = true;
             break;
@@ -3202,21 +3297,23 @@ class SwordfrontGame {
         }
       }
 
-      // Enemy Collisions + Visible 3D Lightning Bolts!
+      // Enemy Collisions + Chain Lightning + Deferred Split Shots!
       if (!removeProj) {
         for (let j = r.enemies.length - 1; j >= 0; j--) {
           const e = r.enemies[j];
-          if (p.hitSet.has(e)) continue;
+          if (!e || p.hitSet.has(e)) continue;
           const hitDist = e.radius + p.radius;
           if (Math.abs(p.z - e.z) < hitDist && Math.abs(p.x - e.x) < hitDist) {
             p.hitSet.add(e);
+            const ex = e.x;
+            const ez = e.z;
             this.damageEnemy(e, p.dmg, p.splash > 0);
 
             if (p.splash > 0) {
-              this.spawnRingBurst(e.x, 0.8, e.z, 0xff6438, p.splash);
+              this.spawnRingBurst(ex, 0.8, ez, 0xff6438, p.splash);
               for (let k = r.enemies.length - 1; k >= 0; k--) {
                 const other = r.enemies[k];
-                if (other !== e && Math.hypot(other.x - e.x, other.z - e.z) <= p.splash) {
+                if (other && other !== e && Math.hypot(other.x - ex, other.z - ez) <= p.splash) {
                   this.damageEnemy(other, p.dmg * 0.65, false);
                 }
               }
@@ -3226,19 +3323,19 @@ class SwordfrontGame {
               let bounced = 0;
               for (let k = r.enemies.length - 1; k >= 0 && bounced < p.chain; k--) {
                 const other = r.enemies[k];
-                if (other !== e && Math.hypot(other.x - e.x, other.z - e.z) < 5.5) {
+                if (other && other !== e && Math.hypot(other.x - ex, other.z - ez) < 5.5) {
                   bounced++;
-                  this.spawnLightningArc(e.x, 1.1, e.z, other.x, 1.1, other.z);
+                  this.spawnLightningArc(ex, 1.1, ez, other.x, 1.1, other.z);
                   this.damageEnemy(other, p.dmg * 0.62, true);
                 }
               }
             }
 
-            if (!p.isSplit && r.splitCount > 0) {
+            if (!p.isSplit && r.splitCount > 0 && pendingSplits.length < 18) {
               for (const s of [-1, 1]) {
-                this.spawnProjectile({
-                  x: e.x,
-                  z: e.z - 0.4,
+                pendingSplits.push({
+                  x: ex,
+                  z: ez - 0.4,
                   vx: s * 11,
                   vz: -38,
                   dmg: p.dmg * 0.42,
@@ -3255,10 +3352,63 @@ class SwordfrontGame {
         }
       }
 
-      if (removeProj) {
-        this.battleRoot.remove(p.mesh);
-        r.projectiles.splice(i, 1);
+      if (removeProj) p.dead = true;
+    }
+
+    // O(N) In-Place Compaction + Safe Deferred Split Enqueue (Zero Index Shifts!)
+    let pWrite = 0;
+    for (let i = 0; i < r.projectiles.length; i++) {
+      if (!r.projectiles[i].dead) r.projectiles[pWrite++] = r.projectiles[i];
+    }
+    r.projectiles.length = pWrite;
+    for (let i = 0; i < pendingSplits.length; i++) {
+      this.spawnProjectile(pendingSplits[i]);
+    }
+
+    // Pack ALL active projectiles into 3 InstancedMesh buffers (2-3 Draw Calls Total!)
+    const pDum = this._dummyObj;
+    const pCol = this._tmpColor;
+    let bladeCnt = 0;
+    let wheelCnt = 0;
+    for (let i = 0; i < r.projectiles.length; i++) {
+      const p = r.projectiles[i];
+      if (p.pattern === 'wheel') {
+        if (wheelCnt < 24) {
+          pDum.position.set(p.x, 1.05, p.z);
+          pDum.rotation.set(0, p.rotY, 0);
+          pDum.scale.setScalar(1.0);
+          pDum.updateMatrix();
+          this.projWheelInst.setMatrixAt(wheelCnt, pDum.matrix);
+          pCol.set(p.color);
+          this.projWheelInst.setColorAt(wheelCnt, pCol);
+          wheelCnt++;
+        }
+      } else if (bladeCnt < 160) {
+        const sc = p.pattern === 'blast' ? 1.45 : p.isSplit ? 0.78 : 1.0;
+        pDum.position.set(p.x, 1.05, p.z);
+        pDum.rotation.set(0, p.rotY, 0);
+        pDum.scale.set(sc * 0.68, sc * 0.68, sc * 0.92);
+        pDum.updateMatrix();
+        this.projCoreInst.setMatrixAt(bladeCnt, pDum.matrix);
+        pDum.scale.set(sc, sc, sc);
+        pDum.updateMatrix();
+        this.projAuraInst.setMatrixAt(bladeCnt, pDum.matrix);
+        pCol.set(p.color);
+        this.projAuraInst.setColorAt(bladeCnt, pCol);
+        bladeCnt++;
       }
+    }
+    this.projCoreInst.count = bladeCnt;
+    this.projAuraInst.count = bladeCnt;
+    this.projWheelInst.count = wheelCnt;
+    if (bladeCnt > 0) {
+      this.projCoreInst.instanceMatrix.needsUpdate = true;
+      this.projAuraInst.instanceMatrix.needsUpdate = true;
+      if (this.projAuraInst.instanceColor) this.projAuraInst.instanceColor.needsUpdate = true;
+    }
+    if (wheelCnt > 0) {
+      this.projWheelInst.instanceMatrix.needsUpdate = true;
+      if (this.projWheelInst.instanceColor) this.projWheelInst.instanceColor.needsUpdate = true;
     }
 
     // 8. Update Spirit Gates & Breakable Pedestals
@@ -3355,35 +3505,29 @@ class SwordfrontGame {
       const baseLean = (e.kind === 'soldier' || e.kind === 'heavy') ? 0.12 : 0;
       e.mesh.rotation.x = baseLean + e.hitPitch;
 
-      if (e.kind === 'crawler' && eu.spiderLegs) {
+      if (e.kind === 'crawler' && eu.spiderTripA) {
         e.mesh.position.y = Math.abs(Math.sin(elapsedSec * 18 + i)) * 0.06;
         e.mesh.rotation.z = Math.sin(elapsedSec * 14 + i) * 0.07;
-        for (const sl of eu.spiderLegs) {
-          const phase = elapsedSec * 22 + sl.idx * 2.1 + (sl.side > 0 ? Math.PI : 0);
-          sl.group.rotation.z = Math.sin(phase) * 0.28;
-          sl.group.rotation.y = Math.cos(phase) * 0.22;
-        }
+        const scutt = Math.sin(elapsedSec * 22 + i * 1.7);
+        eu.spiderTripA.rotation.x = scutt * 0.24;
+        eu.spiderTripA.position.y = Math.abs(scutt) * 0.06;
       } else if (e.kind === 'jadeCarrier') {
         e.mesh.position.y = Math.abs(Math.sin(elapsedSec * 9 + i)) * 0.15;
         e.mesh.rotation.z = Math.sin(elapsedSec * 9 + i) * 0.12;
         if (eu.haloSpin) eu.haloSpin.rotation.y += dt * 3.4;
       } else {
-        e.mesh.position.y = Math.abs(stride) * (e.kind === 'heavy' ? 0.13 : 0.1);
-        e.mesh.rotation.z = stride * 0.075;
-        if (eu.legL && eu.legR) {
-          eu.legL.rotation.x = stride * 0.62;
-          eu.legR.rotation.x = -stride * 0.62;
-        }
-        if (eu.armL && eu.armR) {
-          eu.armL.rotation.x = -stride * 0.45 - 0.15;
+        e.mesh.position.y = Math.abs(stride) * (e.kind === 'heavy' ? 0.14 : 0.11);
+        e.mesh.rotation.z = stride * 0.085;
+        if (eu.armR) {
           const chop = Math.sin(elapsedSec * (e.kind === 'heavy' ? 6.5 : 10.5) + i);
-          eu.armR.rotation.x = -0.35 + chop * 0.52;
+          eu.armR.rotation.x = -0.35 + chop * 0.56;
         }
       }
 
       if (Math.abs(e.z - pz) < e.radius + 0.42 && Math.abs(e.x - r.x) < e.radius + 0.42) {
         this.hurtCommander(e.kind === 'heavy' ? 28 : 17, e.kind === 'heavy' ? '重甲魔将冲撞' : '魔卒近身突袭');
-        this.removeBattleObj(e.mesh);
+        this.battleRoot.remove(e.mesh);
+        releaseEnemy3D(e.kind, e.mesh);
         r.enemies.splice(i, 1);
         continue;
       }
@@ -3404,9 +3548,38 @@ class SwordfrontGame {
             this.pushToast('右路失守预警 · 速斩3妖!', 'danger');
           }
         }
-        this.removeBattleObj(e.mesh);
+        this.battleRoot.remove(e.mesh);
+        releaseEnemy3D(e.kind, e.mesh);
         r.enemies.splice(i, 1);
       }
+    }
+
+    // Pack ALL Ground Blob Shadows (Commander + Enemies + Boss) into 1 Single Draw Call!
+    if (this.shadowInst) {
+      const shDum = this._dummyObj;
+      let shCnt = 0;
+      shDum.position.set(r.x, 0.035, pz);
+      shDum.rotation.set(0, 0, 0);
+      shDum.scale.setScalar(1.05);
+      shDum.updateMatrix();
+      this.shadowInst.setMatrixAt(shCnt++, shDum.matrix);
+
+      for (let i = 0; i < r.enemies.length && shCnt < 35; i++) {
+        const e = r.enemies[i];
+        const sc = e.kind === 'heavy' ? 1.15 : e.kind === 'jadeCarrier' ? 0.85 : 0.72;
+        shDum.position.set(e.x, 0.032, e.z);
+        shDum.scale.setScalar(sc);
+        shDum.updateMatrix();
+        this.shadowInst.setMatrixAt(shCnt++, shDum.matrix);
+      }
+      if (r.boss && shCnt < 36) {
+        shDum.position.set(r.boss.x, 0.032, r.boss.z);
+        shDum.scale.setScalar(2.6);
+        shDum.updateMatrix();
+        this.shadowInst.setMatrixAt(shCnt++, shDum.matrix);
+      }
+      this.shadowInst.count = shCnt;
+      this.shadowInst.instanceMatrix.needsUpdate = true;
     }
 
     // 10. Update Boss AI, Telegraph Arm-Raise, Escorts & Shockwaves
@@ -3532,40 +3705,93 @@ class SwordfrontGame {
     }
     r.activeHazardWarning = activeHazardWarning;
 
-    // 12. Particles, 3D Lightning Arcs, Ultimate FX & Cinematic Launch Camera Swoop!
-    for (let i = r.lightningFx.length - 1; i >= 0; i--) {
-      const fx = r.lightningFx[i];
-      fx.age += realDt;
-      fx.mat.opacity = Math.max(0, 1 - fx.age / fx.maxAge);
-      if (fx.age >= fx.maxAge) {
-        this.battleRoot.remove(fx.line);
-        fx.geo.dispose();
-        fx.mat.dispose();
-        r.lightningFx.splice(i, 1);
+    // 12. Zero-Allocation Dynamic LineSegments Chain Lightning (1 Draw Call for ALL arcs!)
+    if (this.lightningPosAttr) {
+      const lArr = this.lightningPosAttr.array;
+      let vIdx = 0;
+      for (let i = r.lightningFx.length - 1; i >= 0; i--) {
+        const fx = r.lightningFx[i];
+        fx.age += realDt;
+        if (fx.age >= fx.maxAge) {
+          r.lightningFx.splice(i, 1);
+          continue;
+        }
+        const pts = fx.pts;
+        for (let k = 0; k < pts.length - 3 && vIdx + 6 <= lArr.length; k += 3) {
+          lArr[vIdx++] = pts[k];
+          lArr[vIdx++] = pts[k + 1];
+          lArr[vIdx++] = pts[k + 2];
+          lArr[vIdx++] = pts[k + 3];
+          lArr[vIdx++] = pts[k + 4];
+          lArr[vIdx++] = pts[k + 5];
+        }
       }
+      this.lightningGeo.setDrawRange(0, vIdx / 3);
+      if (vIdx > 0) this.lightningPosAttr.needsUpdate = true;
     }
 
-    for (let i = r.particles.length - 1; i >= 0; i--) {
-      const pt = r.particles[i];
+    // Update Instanced Burst Sparks (1 Draw Call for ALL sparks!)
+    const dum = this._dummyObj;
+    const col = this._tmpColor;
+    let bCount = 0;
+    for (let i = r.bursts.length - 1; i >= 0; i--) {
+      const pt = r.bursts[i];
       pt.age += dt;
       if (pt.age >= pt.maxAge) {
-        this.removeBattleObj(pt.mesh);
-        r.particles.splice(i, 1);
+        r.bursts.splice(i, 1);
         continue;
       }
-      if (pt.isRing) {
-        const s = 0.2 + (pt.age / pt.maxAge) * pt.maxScale;
-        pt.mesh.scale.setScalar(s);
-        pt.mesh.material.opacity = 0.85 * (1 - pt.age / pt.maxAge);
-      } else {
-        pt.mesh.position.x += pt.vx * dt;
-        pt.mesh.position.y += pt.vy * dt;
-        pt.mesh.position.z += pt.vz * dt;
-        pt.mesh.rotation.x += dt * 7;
-        pt.mesh.rotation.y += dt * 5;
-        pt.vy -= 14 * dt;
-        pt.mesh.scale.setScalar(1 - pt.age / pt.maxAge);
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.z += pt.vz * dt;
+      pt.rx += dt * 7;
+      pt.ry += dt * 5;
+      pt.vy -= 14 * dt;
+      if (bCount < 96) {
+        const sc = Math.max(0.05, 1 - pt.age / pt.maxAge);
+        dum.position.set(pt.x, pt.y, pt.z);
+        dum.rotation.set(pt.rx, pt.ry, 0);
+        dum.scale.setScalar(sc);
+        dum.updateMatrix();
+        this.burstInst.setMatrixAt(bCount, dum.matrix);
+        col.set(pt.color);
+        this.burstInst.setColorAt(bCount, col);
+        bCount++;
       }
+    }
+    this.burstInst.count = bCount;
+    if (bCount > 0) {
+      this.burstInst.instanceMatrix.needsUpdate = true;
+      if (this.burstInst.instanceColor) this.burstInst.instanceColor.needsUpdate = true;
+    }
+
+    // Update Instanced Shockwave Rings (1 Draw Call for ALL rings!)
+    let rCount = 0;
+    for (let i = r.rings.length - 1; i >= 0; i--) {
+      const rg = r.rings[i];
+      rg.age += dt;
+      if (rg.age >= rg.maxAge) {
+        r.rings.splice(i, 1);
+        continue;
+      }
+      if (rCount < 24) {
+        const t = rg.age / rg.maxAge;
+        const sc = 0.25 + t * rg.maxScale;
+        const fade = Math.max(0.05, 1 - t);
+        dum.position.set(rg.x, rg.y, rg.z);
+        dum.rotation.set(-Math.PI / 2, 0, 0);
+        dum.scale.set(sc, sc, 1);
+        dum.updateMatrix();
+        this.ringInst.setMatrixAt(rCount, dum.matrix);
+        col.set(rg.color).multiplyScalar(fade);
+        this.ringInst.setColorAt(rCount, col);
+        rCount++;
+      }
+    }
+    this.ringInst.count = rCount;
+    if (rCount > 0) {
+      this.ringInst.instanceMatrix.needsUpdate = true;
+      if (this.ringInst.instanceColor) this.ringInst.instanceColor.needsUpdate = true;
     }
 
     for (let i = r.ultFx.length - 1; i >= 0; i--) {
@@ -3604,7 +3830,8 @@ class SwordfrontGame {
     this.camera.position.set(r.x * 0.34 * camFollow + sx, camY + sy, camZ);
     this.camera.lookAt(r.x * 0.2 * camFollow, 0.85, -3.6);
 
-    this.updateBattleHUD(activeHazardWarning);
+    this._hudAccum = (this._hudAccum || 0) + realDt;
+    this.updateBattleHUD(activeHazardWarning, false);
   }
 
   applyGateEffect(gate) {
@@ -3640,111 +3867,198 @@ class SwordfrontGame {
   }
 
   // ==========================================================================
-  // V4 ULTRA-CLEAN MINIMAL HUD UPDATES (Contextual On-Demand Warnings!)
   // ==========================================================================
-  updateBattleHUD(activeHazard = null) {
+  // V8 ZERO-THRASH CACHED HUD UPDATES (15Hz + Dirty-Checked — Zero Reflows!)
+  // ==========================================================================
+  cacheHudRefs() {
+    const $ = (id) => document.getElementById(id);
+    this.hud = {
+      cmdPlate: $('cmdPlate'),
+      lifeBar: $('lifeBar'),
+      hpTrail: $('hpTrail'),
+      hpText: $('hpText'),
+      swordCountText: $('swordCountText'),
+      arrayTierName: $('arrayTierName'),
+      armorBox: $('armorPips'),
+      comboBox: $('comboBox'),
+      comboNum: $('comboNum'),
+      comboMult: $('comboMult'),
+      comboBar: $('comboBar'),
+      distText: $('distText'),
+      killCycleText: $('killCycleText'),
+      killCycleFill: $('killCycleFill'),
+      laneWarnRow: $('laneWarnRow'),
+      laneLeftBox: $('laneLeftBox'),
+      laneRightBox: $('laneRightBox'),
+      laneLeftText: $('laneLeftText'),
+      laneRightText: $('laneRightText'),
+      bossHpFill: $('bossHpFill'),
+      bossPctText: $('bossPctText'),
+      bossShieldTag: $('bossShieldTag'),
+      scoreText: $('scoreText'),
+      ultBtn: $('btnUltimate'),
+      ultRing: $('ultRing'),
+      ultPctText: $('ultPctText'),
+      hintBanner: $('hintBanner'),
+      hintText: $('hintText'),
+      toastStack: $('toastStack'),
+      stageNameText: $('stageNameText'),
+    };
+    this._hudCache = {};
+    this._hudAccum = 0;
+  }
+
+  _setHudText(key, el, val) {
+    if (!el || this._hudCache[key] === val) return;
+    this._hudCache[key] = val;
+    el.textContent = val;
+  }
+
+  _setHudWidth(key, el, pctNum) {
+    const val = `${Math.round(pctNum * 10) / 10}%`;
+    if (!el || this._hudCache[key] === val) return;
+    this._hudCache[key] = val;
+    el.style.width = val;
+  }
+
+  updateBattleHUD(activeHazard = null, force = false) {
     const r = this.run;
+    if (!r) return;
+    if (!this.hud) this.cacheHudRefs();
+    if (!force && this._hudAccum < 0.066) return;
+    this._hudAccum = 0;
+
+    const h = this.hud;
     const hpPct = Math.max(0, Math.min(100, (r.hp / r.maxHp) * 100));
     const trailPct = Math.max(0, Math.min(100, (r.trailHp / r.maxHp) * 100));
+    const isLow = hpPct < 35;
 
-    document.getElementById('cmdPlate').classList.toggle('low-hp', hpPct < 35);
-    const lifeBar = document.getElementById('lifeBar');
-    lifeBar.style.width = `${hpPct}%`;
-    lifeBar.classList.toggle('low', hpPct < 35);
-    document.getElementById('hpTrail').style.width = `${trailPct}%`;
-    document.getElementById('hpText').textContent = `${Math.ceil(r.hp)} / ${r.maxHp}`;
+    if (this._hudCache.isLow !== isLow) {
+      this._hudCache.isLow = isLow;
+      h.cmdPlate.classList.toggle('low-hp', isLow);
+      h.lifeBar.classList.toggle('low', isLow);
+    }
+    this._setHudWidth('hpW', h.lifeBar, hpPct);
+    this._setHudWidth('trailW', h.hpTrail, trailPct);
+    this._setHudText('hpTxt', h.hpText, `${Math.ceil(r.hp)} / ${r.maxHp}`);
 
-    document.getElementById('swordCountText').textContent = `${r.swordCount} 柄`;
+    this._setHudText('swTxt', h.swordCountText, `${r.swordCount} 柄`);
     const tier = this.getArrayTierObj(r.swordCount);
-    document.getElementById('arrayTierName').textContent = tier.name.split(' ')[1] || tier.name;
+    this._setHudText('tierTxt', h.arrayTierName, tier.name.split(' ')[1] || tier.name);
 
-    const armorBox = document.getElementById('armorPips');
-    if (armorBox.childElementCount !== r.maxArmor) {
-      armorBox.innerHTML = Array.from({ length: r.maxArmor }, () => '<span class="armor-pip"></span>').join('');
+    if (this._hudCache.maxArmor !== r.maxArmor || this._hudCache.armor !== r.armor) {
+      this._hudCache.maxArmor = r.maxArmor;
+      this._hudCache.armor = r.armor;
+      if (h.armorBox.childElementCount !== r.maxArmor) {
+        h.armorBox.innerHTML = Array.from({ length: r.maxArmor }, () => '<span class="armor-pip"></span>').join('');
+      }
+      const ch = h.armorBox.children;
+      for (let i = 0; i < ch.length; i++) ch[i].classList.toggle('on', i < r.armor);
     }
-    Array.from(armorBox.children).forEach((el, idx) => el.classList.toggle('on', idx < r.armor));
 
-    // Combo only appears once streak feels exciting (>= 5)
-    const comboBox = document.getElementById('comboBox');
-    if (r.combo >= 5) {
-      comboBox.classList.remove('hidden');
-      document.getElementById('comboNum').textContent = String(r.combo);
-      document.getElementById('comboMult').textContent = `×${this.getComboMultiplier(r.combo)}`;
+    const showCombo = r.combo >= 5;
+    if (this._hudCache.showCombo !== showCombo) {
+      this._hudCache.showCombo = showCombo;
+      h.comboBox.classList.toggle('hidden', !showCombo);
+    }
+    if (showCombo) {
+      this._setHudText('cNum', h.comboNum, String(r.combo));
+      this._setHudText('cMult', h.comboMult, `×${this.getComboMultiplier(r.combo)}`);
       const maxHold = 3.4 + r.comboHoldAdd;
-      document.getElementById('comboBar').style.width = `${Math.max(0, (r.comboTimer / maxHold) * 100)}%`;
-    } else {
-      comboBox.classList.add('hidden');
+      this._setHudWidth('cBar', h.comboBar, Math.max(0, (r.comboTimer / maxHold) * 100));
     }
 
-    // Minimal Top-Center Distance & Overclock Line
-    document.getElementById('distText').textContent = `${Math.floor(r.distance)} m`;
-    document.getElementById('killCycleText').textContent =
-      r.overclockTimer > 0 ? `超频 ${r.overclockTimer.toFixed(1)}s` : `${r.cycleKills}/30`;
-    document.getElementById('killCycleFill').style.width =
-      r.overclockTimer > 0 ? '100%' : `${(r.cycleKills / 30) * 100}%`;
+    this._setHudText('dist', h.distText, `${Math.floor(r.distance)} m`);
+    this._setHudText(
+      'kCycle',
+      h.killCycleText,
+      r.overclockTimer > 0 ? `超频 ${r.overclockTimer.toFixed(1)}s` : `${r.cycleKills}/30`
+    );
+    this._setHudWidth('kFill', h.killCycleFill, r.overclockTimer > 0 ? 100 : (r.cycleKills / 30) * 100);
 
-    // Dual-Lane Warnings ONLY appear when a lane is actually under threat (>= 6/10 or breach)!
     const warnL = r.laneLeft >= 6 || r.breachLeftTimer > 0;
     const warnR = r.laneRight >= 6 || r.breachRightTimer > 0;
-    document.getElementById('laneWarnRow').classList.toggle('hidden', !warnL && !warnR);
-    document.getElementById('laneLeftBox').classList.toggle('hidden', !warnL);
-    document.getElementById('laneRightBox').classList.toggle('hidden', !warnR);
+    const warnKey = (warnL ? 1 : 0) | (warnR ? 2 : 0);
+    if (this._hudCache.warnKey !== warnKey) {
+      this._hudCache.warnKey = warnKey;
+      h.laneWarnRow.classList.toggle('hidden', !warnL && !warnR);
+      h.laneLeftBox.classList.toggle('hidden', !warnL);
+      h.laneRightBox.classList.toggle('hidden', !warnR);
+    }
     if (warnL) {
-      document.getElementById('laneLeftText').textContent =
-        r.breachLeftTimer > 0 ? `${r.breachLeftTimer.toFixed(1)}s` : `${r.laneLeft}/10`;
+      this._setHudText('lTxt', h.laneLeftText, r.breachLeftTimer > 0 ? `${r.breachLeftTimer.toFixed(1)}s` : `${r.laneLeft}/10`);
     }
     if (warnR) {
-      document.getElementById('laneRightText').textContent =
-        r.breachRightTimer > 0 ? `${r.breachRightTimer.toFixed(1)}s` : `${r.laneRight}/10`;
+      this._setHudText('rTxt', h.laneRightText, r.breachRightTimer > 0 ? `${r.breachRightTimer.toFixed(1)}s` : `${r.laneRight}/10`);
     }
 
-    // Boss Bar
     if (r.boss) {
       const b = r.boss;
       const pct = Math.max(0, Math.ceil((b.hp / b.maxHp) * 100));
-      document.getElementById('bossHpFill').style.width = `${pct}%`;
-      document.getElementById('bossPctText').textContent = `${pct}%`;
-      const sTag = document.getElementById('bossShieldTag');
+      this._setHudWidth('bHp', h.bossHpFill, pct);
+      this._setHudText('bPct', h.bossPctText, `${pct}%`);
       if (b.shieldLayers > 0) {
-        sTag.textContent = `灵盾 ${b.shieldLayers} · ${Math.ceil((b.shieldHp / b.maxShieldHp) * 100)}%`;
-        sTag.classList.remove('broken');
+        this._setHudText('bSh', h.bossShieldTag, `灵盾 ${b.shieldLayers} · ${Math.ceil((b.shieldHp / b.maxShieldHp) * 100)}%`);
+        if (this._hudCache.bBroken !== false) {
+          this._hudCache.bBroken = false;
+          h.bossShieldTag.classList.remove('broken');
+        }
       } else {
-        sTag.textContent = '阵眼暴露';
-        sTag.classList.add('broken');
+        this._setHudText('bSh', h.bossShieldTag, '阵眼暴露');
+        if (this._hudCache.bBroken !== true) {
+          this._hudCache.bBroken = true;
+          h.bossShieldTag.classList.add('broken');
+        }
       }
     }
 
-    document.getElementById('scoreText').textContent = r.score.toLocaleString();
+    this._setHudText('score', h.scoreText, r.score.toLocaleString());
 
-    const ultBtn = document.getElementById('btnUltimate');
     const ready = r.ultCharge >= 100;
-    ultBtn.classList.toggle('ready', ready);
-    document.getElementById('ultRing').style.setProperty('--ult-deg', `${Math.round((r.ultCharge / 100) * 360)}deg`);
-    document.getElementById('ultPctText').textContent = ready ? '就绪' : `${Math.floor(r.ultCharge)}%`;
+    if (this._hudCache.ultReady !== ready) {
+      this._hudCache.ultReady = ready;
+      h.ultBtn.classList.toggle('ready', ready);
+    }
+    const ultDeg = Math.round((r.ultCharge / 100) * 360);
+    if (this._hudCache.ultDeg !== ultDeg) {
+      this._hudCache.ultDeg = ultDeg;
+      h.ultRing.style.setProperty('--ult-deg', `${ultDeg}deg`);
+    }
+    this._setHudText('ultTxt', h.ultPctText, ready ? '就绪' : `${Math.floor(r.ultCharge)}%`);
 
-    // Strictly Contextual Bottom-Center Callout (100% HIDDEN during normal combat!)
-    const hintBanner = document.getElementById('hintBanner');
-    const hintText = document.getElementById('hintText');
-    this.vignetteEl.classList.toggle('danger', !!activeHazard || hpPct < 28);
-    this.vignetteEl.classList.toggle('overclock', !activeHazard && (r.overclockTimer > 0 || r.stormTimer > 0));
+    const vigDanger = !!activeHazard || hpPct < 28;
+    const vigOc = !activeHazard && (r.overclockTimer > 0 || r.stormTimer > 0);
+    if (this._hudCache.vigDanger !== vigDanger) {
+      this._hudCache.vigDanger = vigDanger;
+      this.vignetteEl.classList.toggle('danger', vigDanger);
+    }
+    if (this._hudCache.vigOc !== vigOc) {
+      this._hudCache.vigOc = vigOc;
+      this.vignetteEl.classList.toggle('overclock', vigOc);
+    }
 
+    let hintCls = 'hint-banner chamfer-xs hidden';
+    let hintVal = '';
     if (activeHazard) {
       const dir = activeHazard.escapeDir < 0 ? '← 向左闪避' : '向右闪避 →';
-      hintBanner.className = 'hint-banner chamfer-xs danger';
-      hintText.textContent = `红区 ${Math.max(0, activeHazard.timer).toFixed(1)}s  ${dir}`;
+      hintCls = 'hint-banner chamfer-xs danger';
+      hintVal = `红区 ${Math.max(0, activeHazard.timer).toFixed(1)}s  ${dir}`;
     } else if (r.boss && r.boss.shieldLayers > 0) {
-      hintBanner.className = 'hint-banner chamfer-xs';
-      hintText.textContent = '横移对准金色核心 · 155% 破盾';
+      hintCls = 'hint-banner chamfer-xs';
+      hintVal = '横移对准金色核心 · 155% 破盾';
     } else if (r.stormTimer > 0) {
-      hintBanner.className = 'hint-banner chamfer-xs overclock';
-      hintText.textContent = `万剑追踪风暴 (${r.stormTimer.toFixed(1)}s)`;
-    } else {
-      hintBanner.className = 'hint-banner chamfer-xs hidden';
+      hintCls = 'hint-banner chamfer-xs overclock';
+      hintVal = `万剑追踪风暴 (${r.stormTimer.toFixed(1)}s)`;
     }
+    if (this._hudCache.hintCls !== hintCls) {
+      this._hudCache.hintCls = hintCls;
+      h.hintBanner.className = hintCls;
+    }
+    if (hintVal) this._setHudText('hintVal', h.hintText, hintVal);
   }
 
   pushToast(msg, variant = 'gold') {
-    const stack = document.getElementById('toastStack');
+    const stack = (this.hud && this.hud.toastStack) || document.getElementById('toastStack');
     const el = document.createElement('div');
     el.className = `hud-toast chamfer-xs${variant === 'danger' ? ' danger' : variant === 'buff' ? ' buff' : ''}`;
     el.textContent = msg;
@@ -3763,75 +4077,64 @@ class SwordfrontGame {
     this.run.shakeTimer = Math.max(this.run.shakeTimer, dur);
   }
 
+  // Zero-Allocation InstancedMesh Burst Sparks (1 Draw Call for ALL 96 particles!)
   spawnBurst(x, y, z, colorHex, count = 8) {
     if (!this.run) return;
     const fxScale = (this.save.settings.fxScale ?? 1.0) * (this.perfScale ?? 1.0);
-    const maxPts = this.isMobile ? 48 : 85;
+    const maxPts = this.isMobile ? 56 : 96;
     const rawCount = Math.round(count * Math.max(0.28, fxScale) * (this.isMobile ? 0.65 : 1.0));
-    const n = Math.max(1, Math.min(rawCount, this.isMobile ? 8 : 16));
-    const mat = getBasicMat(colorHex, 0.95, false, true);
+    const n = Math.max(1, Math.min(rawCount, this.isMobile ? 8 : 14));
+    const bursts = this.run.bursts;
     for (let i = 0; i < n; i++) {
-      if (this.run.particles.length >= maxPts) {
-        const old = this.run.particles.shift();
-        if (old) this.removeBattleObj(old.mesh);
-      }
-      const m = new THREE.Mesh(SHARED_GEO.burstBox, mat);
-      m.position.set(x, y, z);
-      this.battleRoot.add(m);
-      this.run.particles.push({
-        mesh: m,
+      if (bursts.length >= maxPts) bursts.shift();
+      bursts.push({
+        x,
+        y,
+        z,
         vx: (Math.random() - 0.5) * 9.5,
         vy: 3.2 + Math.random() * 6.5,
         vz: (Math.random() - 0.5) * 9.5,
+        rx: Math.random() * 6,
+        ry: Math.random() * 6,
+        color: colorHex,
         age: 0,
-        maxAge: 0.34 + Math.random() * 0.2,
+        maxAge: 0.32 + Math.random() * 0.18,
       });
     }
   }
 
+  // Zero-Allocation InstancedMesh Shockwave Rings (1 Draw Call for ALL 24 rings!)
   spawnRingBurst(x, y, z, colorHex, maxScale = 3.2) {
     if (!this.run) return;
-    const maxPts = this.isMobile ? 48 : 85;
-    if (this.run.particles.length >= maxPts) {
-      const old = this.run.particles.shift();
-      if (old) this.removeBattleObj(old.mesh);
-    }
-    const mat = new THREE.MeshBasicMaterial({
+    const rings = this.run.rings;
+    if (rings.length >= 24) rings.shift();
+    rings.push({
+      x,
+      y,
+      z,
       color: colorHex,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const m = new THREE.Mesh(SHARED_GEO.burstRing, mat);
-    m.rotation.x = -Math.PI / 2;
-    m.position.set(x, y, z);
-    this.battleRoot.add(m);
-    this.run.particles.push({
-      isRing: true,
-      mesh: m,
       maxScale,
       age: 0,
-      maxAge: 0.42,
+      maxAge: 0.38,
     });
   }
 
   spawnHitMarker(x, y, z, isCrit = false) {
-    if (this.hitMarkers.length > 10) this.hitMarkers.shift();
-    this.hitMarkers.push({ x, y, z, isCrit, age: 0, maxAge: 0.15 });
+    const cap = this.isMobile ? 6 : 10;
+    if (this.hitMarkers.length >= cap) this.hitMarkers.shift();
+    this.hitMarkers.push({ x, y, z, isCrit, age: 0, maxAge: 0.14 });
   }
 
   addFloatText(x, y, z, text, color = '#ffffff', size = 16, priority = false) {
     if (!priority) {
       const now = performance.now();
-      const throttleMs = this.isMobile ? 82 : 58;
+      const throttleMs = this.isMobile ? 110 : 62;
       if (this.lastDmgFloatAt && now - this.lastDmgFloatAt < throttleMs) return;
       this.lastDmgFloatAt = now;
-      if (this.floatTexts.length > (this.isMobile ? 10 : 14)) this.floatTexts.shift();
+      if (this.floatTexts.length >= (this.isMobile ? 6 : 12)) this.floatTexts.shift();
     }
     const jitterX = priority ? 0 : (Math.random() - 0.5) * 0.65;
-    this.floatTexts.push({ x: x + jitterX, y, z, text, color, size: priority ? size : Math.max(12, size - 2), age: 0, maxAge: priority ? 0.78 : 0.42 });
+    this.floatTexts.push({ x: x + jitterX, y, z, text, color, size: priority ? size : Math.max(12, size - 2), priority, age: 0, maxAge: priority ? 0.76 : 0.38 });
   }
 
   worldToScreen(x, y, z) {
@@ -3854,14 +4157,14 @@ class SwordfrontGame {
     if (!r) return;
 
     const activeHz = r.activeHazardWarning;
+    const mob = this.isMobile;
 
-    // 1. Crisp Foot Hitbox Circle (subtle during calm flight, vivid during Red Zone / Boss!)
+    // 1. Crisp Foot Hitbox Circle
     const footPt = this.worldToScreen(r.x, 0.12, this.playerZ + 0.2);
     if (footPt) {
       const inDanger = !!activeHz;
       const inFocus = inDanger || !!r.boss;
       const rad = inFocus ? 19 : 13;
-      ctx.save();
       ctx.globalAlpha = inFocus ? 0.96 : 0.58;
       ctx.fillStyle = inDanger ? 'rgba(255, 59, 82, 0.25)' : 'rgba(62, 240, 224, 0.14)';
       ctx.beginPath();
@@ -3870,8 +4173,6 @@ class SwordfrontGame {
 
       ctx.lineWidth = inFocus ? 3.2 : 2.2;
       ctx.strokeStyle = inDanger ? '#ff3b52' : '#ffd24a';
-      ctx.beginPath();
-      ctx.arc(footPt.x, footPt.y, rad, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = '#ffffff';
@@ -3890,59 +4191,56 @@ class SwordfrontGame {
         ctx.fillStyle = activeHz.timer <= r.dodgeWindow ? '#ffd24a' : '#ff4054';
         ctx.fillRect(bx + 1, by + 1, (barW - 2) * pct, 5);
       }
-      ctx.restore();
+      ctx.globalAlpha = 1;
     }
 
-    // 2. Breakable Treasure Pedestal Overhead Reward & HP Counter!
-    for (const ped of r.pedestals) {
-      if (ped.z < -42 || ped.z > this.playerZ + 1) continue;
-      const pt = this.worldToScreen(ped.x, 2.55, ped.z);
-      if (!pt) continue;
-      const ratio = Math.max(0, Math.min(1, ped.hp / ped.maxHp));
-      ctx.save();
-      ctx.fillStyle = 'rgba(8, 20, 38, 0.88)';
-      ctx.beginPath();
-      ctx.roundRect(pt.x - 42, pt.y - 24, 84, 22, 5);
-      ctx.fill();
-      ctx.strokeStyle = ped.reward.color;
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
 
-      ctx.fillStyle = ped.reward.color;
+    // 2. Breakable Treasure Pedestal Overhead Reward & HP Counter (fast rect draw, no slow roundRect!)
+    if (r.pedestals.length > 0) {
       ctx.font = '900 11px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`${ped.reward.label} · ${Math.ceil(ped.hp)}`, pt.x, pt.y - 13);
+      for (let i = 0; i < r.pedestals.length; i++) {
+        const ped = r.pedestals[i];
+        if (ped.z < -42 || ped.z > this.playerZ + 1) continue;
+        const pt = this.worldToScreen(ped.x, 2.55, ped.z);
+        if (!pt) continue;
+        const ratio = Math.max(0, Math.min(1, ped.hp / ped.maxHp));
+        ctx.fillStyle = 'rgba(8, 20, 38, 0.88)';
+        ctx.fillRect(pt.x - 42, pt.y - 24, 84, 22);
+        ctx.strokeStyle = ped.reward.color;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(pt.x - 42, pt.y - 24, 84, 22);
 
-      ctx.fillStyle = 'rgba(8, 16, 28, 0.85)';
-      ctx.fillRect(pt.x - 32, pt.y + 1, 64, 5);
-      ctx.fillStyle = ped.reward.color;
-      ctx.fillRect(pt.x - 31, pt.y + 2, 62 * ratio, 3);
-      ctx.restore();
+        ctx.fillStyle = ped.reward.color;
+        ctx.fillText(`${ped.reward.label} · ${Math.ceil(ped.hp)}`, pt.x, pt.y - 13);
+
+        ctx.fillStyle = 'rgba(8, 16, 28, 0.85)';
+        ctx.fillRect(pt.x - 32, pt.y + 1, 64, 5);
+        ctx.fillStyle = ped.reward.color;
+        ctx.fillRect(pt.x - 31, pt.y + 2, 62 * ratio, 3);
+      }
     }
 
     // 3. Elite Enemy Overhead Badges ("重甲" / "聚宝") & Micro HP Bars
-    for (const e of r.enemies) {
+    ctx.font = '900 11px "PingFang SC", "Microsoft YaHei", sans-serif';
+    for (let i = 0; i < r.enemies.length; i++) {
+      const e = r.enemies[i];
       if (e.kind !== 'heavy' && e.kind !== 'jadeCarrier') continue;
       if (e.z < -42 || e.z > this.playerZ + 1) continue;
       const pt = this.worldToScreen(e.x, e.kind === 'heavy' ? 2.75 : 2.0, e.z);
       if (!pt) continue;
       const hpRatio = Math.max(0, Math.min(1, e.hp / e.maxHp));
-      ctx.save();
       const label = e.kind === 'heavy' ? '重甲' : '聚宝';
-      ctx.fillStyle = e.kind === 'heavy' ? '#ff4a5a' : '#26e8da';
-      ctx.font = '900 11px "PingFang SC", "Microsoft YaHei", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = 'rgba(7, 16, 30, 0.9)';
-      ctx.strokeText(label, pt.x, pt.y - 12);
-      ctx.fillText(label, pt.x, pt.y - 12);
+      ctx.fillStyle = 'rgba(7, 16, 30, 0.86)';
+      ctx.fillRect(pt.x - 18, pt.y - 20, 36, 13);
+      ctx.fillStyle = e.kind === 'heavy' ? '#ff5a68' : '#26e8da';
+      ctx.fillText(label, pt.x, pt.y - 13);
 
       ctx.fillStyle = 'rgba(8, 16, 28, 0.85)';
-      ctx.fillRect(pt.x - 24, pt.y - 6, 48, 5);
+      ctx.fillRect(pt.x - 24, pt.y - 5, 48, 5);
       ctx.fillStyle = e.kind === 'heavy' ? '#ff6438' : '#26e8da';
-      ctx.fillRect(pt.x - 23, pt.y - 5, 46 * hpRatio, 3);
-      ctx.restore();
+      ctx.fillRect(pt.x - 23, pt.y - 4, 46 * hpRatio, 3);
     }
 
     // 4. Boss Active Rotating Shield Core Reticle
@@ -3953,7 +4251,6 @@ class SwordfrontGame {
       const cy = b.shieldLayers > 0 && node ? node.group.position.y : 2.6;
       const corePt = this.worldToScreen(cx, cy, b.z + 1.35);
       if (corePt) {
-        ctx.save();
         ctx.strokeStyle = '#ffd24a';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
@@ -3961,13 +4258,9 @@ class SwordfrontGame {
         ctx.stroke();
 
         ctx.fillStyle = 'rgba(10, 18, 34, 0.88)';
-        ctx.beginPath();
-        ctx.roundRect(corePt.x - 24, corePt.y - 44, 48, 19, 4);
-        ctx.fill();
+        ctx.fillRect(corePt.x - 24, corePt.y - 44, 48, 19);
         ctx.fillStyle = '#ffd24a';
         ctx.font = '900 12px "PingFang SC", "Microsoft YaHei", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
         ctx.fillText('核心', corePt.x, corePt.y - 34);
 
         if (b.shieldLayers > 0) {
@@ -3977,7 +4270,6 @@ class SwordfrontGame {
           ctx.fillStyle = '#ff6b3d';
           ctx.fillRect(corePt.x - 25, corePt.y - 22, 50 * sp, 3);
         }
-        ctx.restore();
       }
     }
 
@@ -3991,22 +4283,19 @@ class SwordfrontGame {
       }
       const pt = this.worldToScreen(hm.x, hm.y, hm.z);
       if (!pt) continue;
-      const a = 1 - hm.age / hm.maxAge;
-      const sz = hm.isCrit ? 11 : 7;
-      ctx.save();
-      ctx.globalAlpha = a;
+      const sz = hm.isCrit ? 10 : 6.5;
+      ctx.globalAlpha = 1 - hm.age / hm.maxAge;
       ctx.strokeStyle = hm.isCrit ? '#ffd24a' : '#ffffff';
-      ctx.lineWidth = hm.isCrit ? 3 : 2;
+      ctx.lineWidth = hm.isCrit ? 2.6 : 1.8;
       ctx.beginPath();
       ctx.moveTo(pt.x - sz, pt.y - sz);
       ctx.lineTo(pt.x + sz, pt.y + sz);
       ctx.moveTo(pt.x + sz, pt.y - sz);
       ctx.lineTo(pt.x - sz, pt.y + sz);
       ctx.stroke();
-      ctx.restore();
     }
 
-    // 6. Floating Damage / Reward Popups
+    // 6. Floating Damage / Reward Popups (Mobile skips expensive strokeText on normal hits!)
     for (let i = this.floatTexts.length - 1; i >= 0; i--) {
       const ft = this.floatTexts[i];
       if (!this.paused) {
@@ -4019,18 +4308,20 @@ class SwordfrontGame {
       }
       const pt = this.worldToScreen(ft.x, ft.y, ft.z);
       if (!pt) continue;
-      const alpha = Math.max(0, 1 - ft.age / ft.maxAge);
-      ctx.save();
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = Math.max(0, 1 - ft.age / ft.maxAge);
       ctx.font = `900 ${ft.size}px "PingFang SC", "Microsoft YaHei", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(6, 15, 28, 0.9)';
-      ctx.strokeText(ft.text, pt.x, pt.y);
+      if (!mob || ft.priority) {
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(6, 15, 28, 0.88)';
+        ctx.strokeText(ft.text, pt.x, pt.y);
+      } else {
+        ctx.fillStyle = 'rgba(6, 15, 28, 0.78)';
+        ctx.fillText(ft.text, pt.x + 1, pt.y + 1);
+      }
       ctx.fillStyle = ft.color;
       ctx.fillText(ft.text, pt.x, pt.y);
-      ctx.restore();
     }
+    ctx.globalAlpha = 1;
   }
 }
 
