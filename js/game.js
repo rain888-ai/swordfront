@@ -849,7 +849,7 @@ class SwordfrontGame {
     if (!rows.length) {
       const empty = document.createElement('li');
       empty.className = 'rank-empty-row';
-      empty.textContent = detailed ? '尚无上榜记录，快御剑出战抢占第一席！' : '暂无战绩';
+      empty.textContent = detailed ? '全服虚位以待，快御剑出战抢占第一席！' : '虚位以待 · 出剑抢占全服第一！';
       olEl.appendChild(empty);
       return;
     }

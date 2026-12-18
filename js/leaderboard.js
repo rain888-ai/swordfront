@@ -84,12 +84,16 @@ export class LeaderboardClient {
     if (typeof window !== 'undefined' && typeof window.SWORDFRONT_API_BASE === 'string' && window.SWORDFRONT_API_BASE.trim()) {
       return window.SWORDFRONT_API_BASE.replace(/\/+$/, '');
     }
+    const LIVE_GLOBAL_API = 'https://swordfront.pages.dev/api';
     if (typeof location !== 'undefined' && (location.protocol === 'http:' || location.protocol === 'https:')) {
-      // GitHub Pages is pure static hosting (no /api functions); activate automatically on Cloudflare Pages / custom servers
-      if (location.hostname.endsWith('.github.io')) return '';
-      return '/api';
+      // On Cloudflare Pages (*.pages.dev) or local dev servers, use same-origin /api
+      if (location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.hostname.endsWith('.pages.dev')) {
+        return '/api';
+      }
+      // On GitHub Pages (rain888-ai.github.io) or custom static mirrors, sync cross-origin with live Cloudflare D1 backend
+      return LIVE_GLOBAL_API;
     }
-    return '';
+    return LIVE_GLOBAL_API;
   }
 
   loadCache() {
