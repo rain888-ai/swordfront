@@ -1,4 +1,5 @@
 import {
+  ensureSchema,
   getBeijingWeekKey,
   handleOptions,
   isValidClientId,
@@ -30,6 +31,7 @@ export async function onRequestPost(context) {
   const runToken = await signRunToken(runId, clientId, nowMs, env.LEADERBOARD_SECRET);
 
   if (env.DB) {
+    await ensureSchema(env.DB);
     await env.DB.prepare(
       `INSERT INTO run_sessions (run_id, client_id, started_at, week_key, status)
        VALUES (?, ?, ?, ?, 'open')`

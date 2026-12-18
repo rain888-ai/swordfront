@@ -407,7 +407,7 @@ export class LeaderboardClient {
 
     const t = tab === 'weekly' ? 'weekly' : 'all';
     const remote = this.cache[t];
-    if (remote && Array.isArray(remote.rows) && remote.rows.length > 0) {
+    if (remote && Array.isArray(remote.rows) && (remote.rows.length > 0 || this.status === 'live')) {
       return {
         mode: this.status === 'live' ? 'live' : 'cached',
         rows: remote.rows,

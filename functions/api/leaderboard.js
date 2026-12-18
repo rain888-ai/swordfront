@@ -1,5 +1,6 @@
 import {
   assignTiedRanks,
+  ensureSchema,
   getBeijingWeekKey,
   handleOptions,
   isValidClientId,
@@ -15,6 +16,7 @@ export async function onRequestGet(context) {
   if (!env.DB) {
     return jsonResp({ ok: false, error: 'DB_NOT_BOUND' }, 503);
   }
+  await ensureSchema(env.DB);
 
   const url = new URL(request.url);
   const tab = url.searchParams.get('tab') === 'weekly' ? 'weekly' : 'all';

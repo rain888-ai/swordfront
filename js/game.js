@@ -204,13 +204,23 @@ class SwordfrontGame {
       window.visualViewport.addEventListener('resize', () => this.handleResize());
     }
 
-    // Initial live global sync + flush any offline pending queue
+    // Initial live global sync + real-time 15s polling when viewing Home / Leaderboard + auto-flush on reconnect
     this.lb.syncAllAndFlush(this.save.nickname);
     window.setInterval(() => {
-      if (this.screen === 'entry' && !document.hidden) {
+      if (document.hidden || !this.lb.apiBase) return;
+      const lbOpen = this.activeModal === 'modalRank';
+      if (this.screen === 'entry' || lbOpen) {
         this.lb.syncAllAndFlush(this.save.nickname);
       }
-    }, 60_000);
+    }, 15_000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && this.lb.apiBase && (this.screen === 'entry' || this.activeModal === 'modalRank')) {
+        this.lb.syncAllAndFlush(this.save.nickname);
+      }
+    });
+    window.addEventListener('online', () => {
+      if (this.lb.apiBase) this.lb.syncAllAndFlush(this.save.nickname);
+    });
 
     this.lastFrameTime = performance.now();
     requestAnimationFrame((t) => this.loop(t));

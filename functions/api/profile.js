@@ -1,4 +1,5 @@
 import {
+  ensureSchema,
   getBeijingWeekKey,
   handleOptions,
   isValidClientId,
@@ -15,6 +16,7 @@ export async function onRequestPost(context) {
   if (!env.DB) {
     return jsonResp({ ok: false, error: 'DB_NOT_BOUND' }, 503);
   }
+  await ensureSchema(env.DB);
 
   let body = {};
   try {
