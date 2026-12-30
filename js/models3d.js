@@ -2412,6 +2412,8 @@ export function createSpiritGate3D(spec) {
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false })
   );
   signPlane.position.set(0, H * 0.5, 0.06);
+  // Draw after transparent floor warnings, which may cross the sign in projection.
+  signPlane.renderOrder = 1;
   group.add(signPlane);
 
   let preview3D = null;
@@ -2451,7 +2453,7 @@ export function updateSpiritGateVisual(gateGroup, spec) {
   floorPoolMat.color.setHex(colorNum);
 
   // Subtle dark frosted inner backing so white text stays ultra-crisp against sunlit white-jade bridge!
-  ctx.fillStyle = isNeg ? 'rgba(65, 10, 20, 0.42)' : isItem ? 'rgba(32, 24, 10, 0.42)' : 'rgba(8, 36, 52, 0.42)';
+  ctx.fillStyle = isNeg ? 'rgba(65, 10, 20, 0.66)' : isItem ? 'rgba(32, 24, 10, 0.42)' : 'rgba(8, 36, 52, 0.66)';
   ctx.fillRect(14, 14, 484, 332);
 
   ctx.strokeStyle = themeHex;
@@ -2501,9 +2503,15 @@ export function updateSpiritGateVisual(gateGroup, spec) {
   } else {
     ctx.fillStyle = '#ffffff';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
-    ctx.shadowBlur = 14;
-    ctx.font = '900 88px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText(spec.titleText, 256, 182);
+    ctx.shadowBlur = 8;
+    // Use a true minus with the same visual weight and alignment as the plus.
+    // Cap the width of long percentage values clear of the side arrows.
+    const number = spec.titleText.replace(/^-/, '−');
+    ctx.font = 'bold 136px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.strokeStyle = isNeg ? '#4c0b18' : '#062934';
+    ctx.lineWidth = 9;
+    ctx.strokeText(number, 256, 176, 360);
+    ctx.fillText(number, 256, 176, 360);
     ctx.shadowBlur = 0;
 
     const totalPips = spec.hitsNeeded || 3;
@@ -2517,7 +2525,7 @@ export function updateSpiritGateVisual(gateGroup, spec) {
     }
 
     ctx.fillStyle = isNeg ? '#ffd6dc' : '#d6fffb';
-    ctx.font = '800 22px "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.font = '800 26px "PingFang SC", "Microsoft YaHei", sans-serif';
     ctx.fillText(isNeg ? '射击逆转吉门' : '射击继续增幅', 256, 314);
   }
 

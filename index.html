@@ -11,7 +11,7 @@
   <meta property="og:image" content="./assets/cover.jpg" />
   <title>剑阵天门 · SWORDFRONT</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1b32'/%3E%3Cpath d='M32 6l9 15-4 25h-10l-4-25z' fill='%233ef0e0'/%3E%3Cpath d='M32 6l5 15-2 25h-6l-2-25z' fill='%23ffffff' opacity='.55'/%3E%3Cpath d='M18 44h28l-4 6H22z' fill='%23ffd24a'/%3E%3Crect x='29' y='50' width='6' height='9' rx='2' fill='%23f2a922'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=framing1" />
   <script type="importmap">
     {
       "imports": {
@@ -99,15 +99,15 @@
         </div>
 
         <div class="top-tools">
-          <button id="btnRankTop" class="tool-btn chamfer-xs" type="button">
+          <button id="btnRankTop" class="tool-btn chamfer-xs" type="button" aria-label="剑榜">
             <svg class="ico-sm gold"><use href="#ico-trophy"></use></svg>
             <span>剑榜</span>
           </button>
-          <button id="btnGuide" class="tool-btn chamfer-xs" type="button">
+          <button id="btnGuide" class="tool-btn chamfer-xs" type="button" aria-label="玩法">
             <svg class="ico-sm"><use href="#ico-book"></use></svg>
             <span>玩法</span>
           </button>
-          <button id="btnCatalogTop" class="tool-btn chamfer-xs" type="button">
+          <button id="btnCatalogTop" class="tool-btn chamfer-xs" type="button" aria-label="万剑图鉴">
             <svg class="ico-sm"><use href="#ico-sword-ult"></use></svg>
             <span>万剑图鉴</span>
           </button>
@@ -167,7 +167,8 @@
 
           <div class="control-tip">
             <svg class="ico-sm gold"><use href="#ico-arrows"></use></svg>
-            <span>左右拖动或 A / D 御剑横移 · 自动凝剑齐射 · Space 剑罚</span>
+            <span class="key-copy">左右拖动或 A / D 横移 · 自动齐射 · 蓄满按空格释放剑罚</span>
+            <span class="touch-copy">左右拖动换道 · 自动齐射 · 蓄满点剑罚</span>
           </div>
         </div>
 
@@ -292,13 +293,14 @@
         </div>
 
         <!-- Bottom-Right: Sleek Circular Ultimate Button -->
-        <button id="btnUltimate" class="ult-btn compact-ult ready" type="button" aria-label="九霄剑罚 (Space)">
+        <button id="btnUltimate" class="ult-btn compact-ult" type="button" aria-label="九霄剑罚" aria-keyshortcuts="Space">
           <div id="ultRing" class="ult-ring"></div>
           <div class="ult-inner">
             <svg class="ult-ico"><use href="#ico-sword-ult"></use></svg>
             <span id="ultPctText" class="ult-pct">就绪</span>
           </div>
           <span class="ult-caption">剑罚</span>
+          <kbd class="ult-key" aria-hidden="true">空格</kbd>
         </button>
       </div>
     </section>
@@ -445,7 +447,7 @@
         <div class="guide-grid">
           <div class="guide-item chamfer-xs">
             <strong>01 · 周天剑阵与红门逆转</strong>
-            <p>左右拖动或按 A/D 御剑横移，剑阵自动齐射。穿过青色天门可增殖飞剑（上限 36 柄，每满 10 柄剑阵晋阶）；提前射击红色凶门可将其逆转为增益吉门！</p>
+            <p>左右拖动<span class="key-copy">或按 A / D</span>御剑横移，剑阵自动齐射。穿过青色天门可增殖飞剑（上限 36 柄，每满 10 柄剑阵晋阶）；提前射击红色凶门可将其逆转为增益吉门！</p>
           </div>
           <div class="guide-item chamfer-xs">
             <strong>02 · 同诀升阶 · 异诀融合</strong>
@@ -457,7 +459,7 @@
           </div>
           <div class="guide-item chamfer-xs">
             <strong>04 · 九霄剑罚与魔尊秘匣</strong>
-            <p>按 Space 或点击右下角释放「九霄剑罚」，双道天雷清场并降下天罚巨剑护体。每推进 550 米迎战护盾魔尊，破盾斩首后开启三选一突破秘匣！</p>
+            <p>蓄满后，<span class="key-copy">按空格键或</span>点右下角释放「九霄剑罚」，双道天雷清场并降下天罚巨剑护体。每推进 550 米迎战护盾魔尊，破盾斩首后开启三选一突破秘匣！</p>
           </div>
         </div>
         <div class="modal-actions">
@@ -658,6 +660,6 @@
     </div>
   </main>
 
-  <script type="module" src="./js/game.js"></script>
+  <script type="module" src="./js/game.js?v=framing1"></script>
 </body>
 </html>

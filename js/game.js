@@ -44,7 +44,7 @@ import {
   createRedZoneTexture,
   createSafeEscapeTexture,
   DynamicRibbon3D,
-} from './models3d.js';
+} from './models3d.js?v=framing1';
 import { SoundEngine } from './audio.js';
 import { generateBattlePoster, generateTop10Poster } from './poster.js';
 import { LeaderboardClient, formatSyncClock, sanitizeNicknameClient } from './leaderboard.js';
@@ -768,7 +768,7 @@ class SwordfrontGame {
       if (e.code === 'Space') {
         if (this.screen === 'match' && !this.paused) {
           e.preventDefault();
-          this.triggerUltimate();
+          this.triggerUltimate(!e.repeat);
         }
       }
       if (e.code === 'Escape' && this.screen === 'match') {
@@ -2237,9 +2237,16 @@ class SwordfrontGame {
     });
   }
 
-  triggerUltimate() {
+  triggerUltimate(showHint = true) {
     const r = this.run;
-    if (!r || !r.active || this.paused || r.ultCharge < 100) return;
+    if (!r || !r.active || this.paused) return;
+    if (r.ultCharge < 100) {
+      if (showHint && r.elapsedSec >= (r.nextChargeHint || 0)) {
+        this.pushToast('剑罚蓄力中 · 蓄满后释放', 'buff');
+        r.nextChargeHint = r.elapsedSec + 2.2;
+      }
+      return;
+    }
 
     r.ultCharge = 0;
     r.invulnTimer = Math.max(r.invulnTimer, 2.4);
@@ -2355,7 +2362,7 @@ class SwordfrontGame {
       this.lastHitBurstAt = now;
       this.spawnBurst(enemy.x, 1.0, enemy.z, isCrit ? 0xffd24a : 0x3ef0e0, isCrit ? 4 : 2);
     }
-    this.addFloatText(enemy.x, 1.65, enemy.z, `${Math.round(dmg)}`, isCrit ? '#ffd24a' : '#ffffff', isCrit ? 20 : 15);
+    this.addFloatText(enemy.x, 1.65, enemy.z, `${Math.round(dmg)}`, isCrit ? '#ffd24a' : '#ffffff', isCrit ? 20 : 15, false, enemy);
 
     if (enemy.hp <= 0) {
       this.killEnemy(enemy);
@@ -2438,7 +2445,7 @@ class SwordfrontGame {
       b.shieldHp -= sDmg;
       this.sound.playHit(true);
       this.spawnHitMarker(hitX, 2.4, b.z + 1.4, alignedCore);
-      this.addFloatText(hitX, 3.2, b.z + 1.5, `${Math.round(sDmg)}`, alignedCore ? '#ffd24a' : '#68faf0', alignedCore ? 20 : 15);
+      this.addFloatText(hitX, 3.2, b.z + 1.5, `${Math.round(sDmg)}`, alignedCore ? '#ffd24a' : '#68faf0', alignedCore ? 20 : 15, false, b);
 
       if (b.shieldHp <= 0) {
         b.shieldLayers -= 1;
@@ -2462,7 +2469,7 @@ class SwordfrontGame {
     b.hp -= coreDmg;
     this.sound.playHit(false);
     this.spawnHitMarker(b.x, 2.6, b.z + 1.4, true);
-    this.addFloatText(b.x, 3.1, b.z + 1.4, `${Math.round(coreDmg)}`, '#ffd24a', 21);
+    this.addFloatText(b.x, 3.1, b.z + 1.4, `${Math.round(coreDmg)}`, '#ffd24a', 21, false, b);
 
     if (b.hp <= 0) {
       this.defeatBoss();
@@ -2540,7 +2547,7 @@ class SwordfrontGame {
             <span class="draft-tag">${cat ? cat.badge : '突破'}</span>
           </div>
           <div class="draft-desc">${it.desc}</div>
-          <div class="draft-key-hint">按 ${idx + 1} 或点击选择</div>
+          <div class="draft-key-hint"><span class="key-copy">按 ${idx + 1} 或</span>点击选择</div>
         </div>
       `;
       card.addEventListener('click', () => {
@@ -3839,9 +3846,30 @@ class SwordfrontGame {
     const camFollow = this.save.settings.camFollow ?? 1.0;
     this.camera.position.set(r.x * 0.34 * camFollow + sx, camY + sy, camZ);
     this.camera.lookAt(r.x * 0.2 * camFollow, 0.85, -3.6);
+    this.keepCommanderInFrame();
 
     this._hudAccum = (this._hudAccum || 0) + realDt;
     this.updateBattleHUD(activeHazardWarning, false);
+  }
+
+  keepCommanderInFrame() {
+    const cam = this.camera;
+
+    // In camera space, pan along local X only. Keep the intro, tilt, user
+    // follow setting and shake intact, without changing any world position.
+    cam.updateMatrixWorld();
+    const foot = this.projVec.set(this.run.x, 0.12, this.playerZ + 0.2)
+      .applyMatrix4(cam.matrixWorldInverse);
+    const halfWidth = -foot.z / cam.projectionMatrix.elements[0];
+    // Leave room for the banking helmet, shoulders and the 124px dodge bar.
+    const margin = Math.max(2.25, halfWidth * 140 / this.viewW);
+    const limit = Math.max(halfWidth * 0.18, halfWidth - margin);
+    const buffer = limit * 0.36;
+    const excess = Math.abs(foot.x) - (limit - buffer);
+    if (excess > 0) {
+      // Ease into the edge without a hard stop in screen-space steering.
+      cam.translateX(Math.sign(foot.x) * excess * excess / (buffer + excess));
+    }
   }
 
   applyGateEffect(gate) {
@@ -4028,6 +4056,7 @@ class SwordfrontGame {
     if (this._hudCache.ultReady !== ready) {
       this._hudCache.ultReady = ready;
       h.ultBtn.classList.toggle('ready', ready);
+      h.ultBtn.setAttribute('aria-label', ready ? '九霄剑罚已就绪' : '九霄剑罚蓄力中');
     }
     const ultDeg = Math.round((r.ultCharge / 100) * 360);
     if (this._hudCache.ultDeg !== ultDeg) {
@@ -4135,8 +4164,22 @@ class SwordfrontGame {
     this.hitMarkers.push({ x, y, z, isCrit, age: 0, maxAge: 0.14 });
   }
 
-  addFloatText(x, y, z, text, color = '#ffffff', size = 16, priority = false) {
+  addFloatText(x, y, z, text, color = '#ffffff', size = 16, priority = false, target = null) {
     if (!priority) {
+      // Collapse a short volley on one target without touching damage or hit effects.
+      if (target) {
+        const hit = this.floatTexts.find(ft => ft.target === target && ft.age < 0.16);
+        if (hit) {
+          hit.text = String(Number(hit.text) + Number(text));
+          hit.x = x;
+          hit.z = z;
+          if (size - 2 >= hit.size) {
+            hit.size = size - 2;
+            hit.color = color;
+          }
+          return;
+        }
+      }
       const now = performance.now();
       const throttleMs = this.isMobile ? 110 : 62;
       if (this.lastDmgFloatAt && now - this.lastDmgFloatAt < throttleMs) return;
@@ -4144,7 +4187,7 @@ class SwordfrontGame {
       if (this.floatTexts.length >= (this.isMobile ? 6 : 12)) this.floatTexts.shift();
     }
     const jitterX = priority ? 0 : (Math.random() - 0.5) * 0.65;
-    this.floatTexts.push({ x: x + jitterX, y, z, text, color, size: priority ? size : Math.max(12, size - 2), priority, age: 0, maxAge: priority ? 0.76 : 0.38 });
+    this.floatTexts.push({ x: x + jitterX, y, z, text, color, size: priority ? size : Math.max(12, size - 2), priority, target, age: 0, maxAge: priority ? 0.76 : 0.38 });
   }
 
   worldToScreen(x, y, z) {
