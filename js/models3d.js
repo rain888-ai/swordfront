@@ -779,6 +779,7 @@ export class DynamicRibbon3D {
       transparent: opacity < 1 || additive,
       opacity,
       side: THREE.DoubleSide,
+      forceSinglePass: additive,
       depthWrite: !additive,
       blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
@@ -1499,6 +1500,8 @@ export function buildCatalogItem3D(itemId) {
 // ============================================================================
 // 4. OFFSCREEN 3D THUMBNAIL BAKER & 360° TURNTABLE
 // ============================================================================
+// Offline asset export only. Save the decoded WebP values under
+// assets/thumbs/<key>.webp after changing catalog models or boss designs.
 export function bakeAllThumbnails() {
   const thumbs = {};
   const size = 144;
@@ -1593,7 +1596,7 @@ export class TurntableController {
 
     const ped = new THREE.Mesh(
       new THREE.RingGeometry(0.85, 0.96, 32),
-      new THREE.MeshBasicMaterial({ color: 0x3ef0e0, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0x3ef0e0, transparent: true, opacity: 0.48, side: THREE.DoubleSide, forceSinglePass: true })
     );
     ped.rotation.x = -Math.PI / 2;
     ped.position.y = -1.02;
@@ -1636,7 +1639,9 @@ export class TurntableController {
 
   resize() {
     const rect = this.canvas.getBoundingClientRect();
-    if (rect.width > 10 && rect.height > 10) {
+    if (rect.width > 10 && rect.height > 10 && (this.width !== rect.width || this.height !== rect.height)) {
+      this.width = rect.width;
+      this.height = rect.height;
       this.renderer.setSize(rect.width, rect.height, false);
       this.camera.aspect = rect.width / rect.height;
       this.camera.updateProjectionMatrix();
@@ -1745,6 +1750,7 @@ export function buildSkyBridgeEnvironment(scene) {
     transparent: true,
     opacity: 0.86,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     depthWrite: false,
   });
   waterfallMat.userData.shared = true;
@@ -2384,6 +2390,7 @@ export function createSpiritGate3D(spec) {
     transparent: true,
     opacity: 0.34,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     depthWrite: false,
   });
   const curtain = new THREE.Mesh(gGeo.curtainGeo, curtainMat);
@@ -2395,6 +2402,7 @@ export function createSpiritGate3D(spec) {
     transparent: true,
     opacity: 0.5,
     side: THREE.DoubleSide,
+    forceSinglePass: true,
     depthWrite: false,
   });
   const floorPool = new THREE.Mesh(gGeo.floorGeo, floorPoolMat);

@@ -30,7 +30,6 @@ import {
   applyCommanderArmorVisual,
   buildBreakablePedestal3D,
   buildCatalogItem3D,
-  bakeAllThumbnails,
   TurntableController,
   createXianxiaSkyDome,
   buildSkyBridgeEnvironment,
@@ -44,7 +43,7 @@ import {
   createRedZoneTexture,
   createSafeEscapeTexture,
   DynamicRibbon3D,
-} from './models3d.js?v=framing1';
+} from './models3d.js?v=perf1';
 import { SoundEngine } from './audio.js';
 import { generateBattlePoster, generateTop10Poster } from './poster.js';
 import { LeaderboardClient, formatSyncClock, sanitizeNicknameClient } from './leaderboard.js';
@@ -178,7 +177,17 @@ class SwordfrontGame {
     this.lb = new LeaderboardClient();
     this.lb.onChange = () => this.onLeaderboardUpdated();
 
-    this.thumbs = {};
+    // Original 144px WebP renders from bakeAllThumbnails(). Only the three
+    // entry images are requested until a catalog, draft or boss needs more.
+    const thumbKeys = ['commander', ...CATALOG_ITEMS.map(it => it.id), ...BOSS_ROSTER.map(b => 'boss_' + b.id)];
+    this.thumbs = Object.fromEntries(thumbKeys.map(id => [id, './assets/thumbs/' + id + '.webp']));
+    const fallbackThumb = img => {
+      if (img instanceof HTMLImageElement && img.src.includes('/assets/thumbs/')) img.src = './assets/emblem.jpg';
+    };
+    this.appEl.addEventListener('error', e => fallbackThumb(e.target), true);
+    for (const img of this.appEl.querySelectorAll('img[src*="assets/thumbs/"]')) {
+      if (img.complete && !img.naturalWidth) fallbackThumb(img);
+    }
     this.turntable = null;
 
     this.keys = { left: false, right: false };
@@ -192,8 +201,7 @@ class SwordfrontGame {
 
     this.initCinders();
     this.initThree();
-    this.thumbs = bakeAllThumbnails();
-    this.turntable = new TurntableController(document.getElementById('turntableCanvas'));
+    this.nextFrame = t => this.loop(t);
 
     this.bindUI();
     this.bindBattleInputs();
@@ -222,8 +230,25 @@ class SwordfrontGame {
       if (this.lb.apiBase) this.lb.syncAllAndFlush(this.save.nickname);
     });
 
-    this.lastFrameTime = performance.now();
-    requestAnimationFrame((t) => this.loop(t));
+    // Give the entry screen and immediate play requests priority.
+    requestAnimationFrame(() => setTimeout(() => this.warmBattle(), 150));
+  }
+
+  warmBattle() {
+    const idle = task => window.requestIdleCallback ? window.requestIdleCallback(task) : setTimeout(task, 100);
+    const canWarm = () => !document.hidden && this.screen === 'entry' && !this.activeModal && !this.run;
+    idle(async () => {
+      if (!canWarm()) return;
+      try {
+        await this.renderer.compileAsync(this.scene, this.camera);
+        await new Promise(idle);
+        // Use the hidden world canvas to upload the actual buffers and textures.
+        // Never advance the simulation, dispatch a run or wait for this on play.
+        if (canWarm()) this.renderer.render(this.scene, this.camera);
+      } catch {
+        // Optional on older WebGL implementations. Normal play renders on demand.
+      }
+    });
   }
 
   initCinders() {
@@ -349,6 +374,7 @@ class SwordfrontGame {
       transparent: true,
       opacity: 0.9,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
@@ -395,21 +421,24 @@ class SwordfrontGame {
     const vp = window.visualViewport;
     const w = Math.floor(vp ? vp.width : window.innerWidth);
     const h = Math.floor(vp ? vp.height : window.innerHeight);
-    this.viewW = w;
-    this.viewH = h;
     const q = this.save.settings.quality;
     const baseCap = this.isMobile
       ? (q === 'high' ? 1.45 : q === 'med' ? 1.2 : 1.0)
       : (q === 'high' ? 2.0 : q === 'med' ? 1.4 : 1.0);
     const dpr = Math.max(0.85, Math.min(window.devicePixelRatio || 1, baseCap) * this.dprScale);
 
-    this.renderer.shadowMap.enabled = false;
-    this.renderer.setPixelRatio(dpr);
-    this.renderer.setSize(w, h, false);
+    if (this.turntable?.active) this.turntable.resize();
+    // window and visualViewport often emit the same resize back to back.
+    if (this.viewW === w && this.viewH === h && this.renderer.getPixelRatio() === dpr) return;
+    this.viewW = w;
+    this.viewH = h;
+    this.renderer.setDrawingBufferSize(w, h, dpr);
 
     const inkDpr = Math.min(dpr, 1.35);
-    this.inkCanvas.width = Math.floor(w * inkDpr);
-    this.inkCanvas.height = Math.floor(h * inkDpr);
+    const inkW = Math.floor(w * inkDpr);
+    const inkH = Math.floor(h * inkDpr);
+    if (this.inkCanvas.width !== inkW) this.inkCanvas.width = inkW;
+    if (this.inkCanvas.height !== inkH) this.inkCanvas.height = inkH;
     this.inkCtx.setTransform(inkDpr, 0, 0, inkDpr, 0, 0);
 
     const aspect = w / Math.max(1, h);
@@ -417,9 +446,7 @@ class SwordfrontGame {
     this.camera.fov = aspect < 0.75 ? 58 : aspect < 1.05 ? 50 : 45;
     this.camera.updateProjectionMatrix();
 
-    if (this.turntable && this.turntable.active) {
-      this.turntable.resize();
-    }
+    this._pausedRendered = false;
   }
 
   // ==========================================================================
@@ -812,16 +839,6 @@ class SwordfrontGame {
 
   refreshEntryUI() {
     this.syncAudioIcons();
-    if (this.thumbs.commander) {
-      document.getElementById('profileThumb').src = this.thumbs.commander;
-      document.getElementById('hudCmdThumb').src = this.thumbs.commander;
-    }
-    if (this.thumbs.qingming) {
-      document.getElementById('thumbRecords').src = this.thumbs.qingming;
-    }
-    if (this.thumbs.art_ta) {
-      document.getElementById('thumbUpgrades').src = this.thumbs.art_ta;
-    }
 
     document.getElementById('entryJadeText').textContent = `${this.save.jade} 仙玉`;
     document.getElementById('recordsSubText').textContent =
@@ -1036,7 +1053,7 @@ class SwordfrontGame {
     if (this.turntable) {
       this.turntable.active = modalId === 'modalCatalog';
       if (this.turntable.active) {
-        requestAnimationFrame(() => this.turntable.resize());
+        this.startLoop();
       }
     }
   }
@@ -1136,6 +1153,17 @@ class SwordfrontGame {
   }
 
   openCatalogModal() {
+    if (!this.turntable && this.activeModal !== 'modalCatalog') {
+      const canvas = document.getElementById('turntableCanvas');
+      try {
+        this.turntable = new TurntableController(canvas);
+        canvas.style.background = '';
+      } catch {
+        // Some devices allow only one WebGL context. Keep the world and
+        // show the matching static preview; retry next time the catalog opens.
+      }
+      document.querySelector('#turntableBox .drag-hint').classList.toggle('hidden', !this.turntable);
+    }
     const tabsEl = document.getElementById('catalogTabs');
     tabsEl.innerHTML = '';
     for (const cat of CATEGORIES) {
@@ -1192,7 +1220,8 @@ class SwordfrontGame {
     document.getElementById('inspStats').innerHTML = it.stats
       .map((s) => `<span class="insp-pill">${s}</span>`)
       .join('');
-    this.turntable.setItem(it.id);
+    if (this.turntable) this.turntable.setItem(it.id);
+    else document.getElementById('turntableCanvas').style.background = `url("${this.thumbs[it.id]}") center / contain no-repeat`;
   }
 
   openRankModal() {
@@ -1502,6 +1531,7 @@ class SwordfrontGame {
 
     this.lb.startRunSession();
     this.sound.startBgm();
+    this.startLoop();
   }
 
   returnToEntry() {
@@ -1934,6 +1964,7 @@ class SwordfrontGame {
       transparent: true,
       opacity: 0.84,
       side: THREE.DoubleSide,
+      forceSinglePass: true,
       depthWrite: false,
     });
     const strip = new THREE.Mesh(SHARED_GEO.hazardStrip, stripMat);
@@ -1954,6 +1985,7 @@ class SwordfrontGame {
         transparent: true,
         opacity: 0.88,
         side: THREE.DoubleSide,
+        forceSinglePass: true,
         depthWrite: false,
       });
       safeStrip = new THREE.Mesh(SHARED_GEO.safeStrip, safeMat);
@@ -1987,20 +2019,20 @@ class SwordfrontGame {
 
     const outerRing = new THREE.Mesh(
       SHARED_GEO.shockOuter,
-      new THREE.MeshBasicMaterial({ color: 0xff495c, transparent: true, opacity: 0.88, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xff495c, transparent: true, opacity: 0.88, side: THREE.DoubleSide, forceSinglePass: true })
     );
     group.add(outerRing);
 
     const fillDisc = new THREE.Mesh(
       SHARED_GEO.shockFill,
-      new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0xff3b52, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true })
     );
     fillDisc.scale.setScalar(0.05);
     group.add(fillDisc);
 
     const goldRing = new THREE.Mesh(
       SHARED_GEO.shockGold,
-      new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.9, side: THREE.DoubleSide, forceSinglePass: true })
     );
     goldRing.scale.setScalar(0.05);
     group.add(goldRing);
@@ -2799,6 +2831,13 @@ class SwordfrontGame {
   // ==========================================================================
   // FRAME UPDATE SIMULATION (60 FPS)
   // ==========================================================================
+  startLoop() {
+    if (this.animating) return;
+    this.animating = true;
+    this.lastFrameTime = performance.now();
+    requestAnimationFrame(this.nextFrame);
+  }
+
   loop(now) {
     const frameMs = Math.max(1, Math.min(80, now - this.lastFrameTime));
     const rawDt = Math.min(0.05, frameMs / 1000);
@@ -2868,7 +2907,9 @@ class SwordfrontGame {
       }
     }
 
-    requestAnimationFrame((t) => this.loop(t));
+    // The entry screen uses CSS animation only.
+    this.animating = this.screen === 'match' || !!this.turntable?.active;
+    if (this.animating) requestAnimationFrame(this.nextFrame);
   }
 
   stepBattle(dt, realDt, elapsedSec) {
@@ -4195,10 +4236,10 @@ class SwordfrontGame {
     if (this.projVec.z > 1) return null;
     const vw = this.viewW || window.innerWidth;
     const vh = this.viewH || window.innerHeight;
-    return {
-      x: (this.projVec.x * 0.5 + 0.5) * vw,
-      y: (-this.projVec.y * 0.5 + 0.5) * vh,
-    };
+    // Consumed immediately by each ink draw, before the next projection.
+    this.projVec.x = (this.projVec.x * 0.5 + 0.5) * vw;
+    this.projVec.y = (-this.projVec.y * 0.5 + 0.5) * vh;
+    return this.projVec;
   }
 
   renderInkOverlay() {

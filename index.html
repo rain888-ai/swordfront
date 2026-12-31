@@ -11,7 +11,8 @@
   <meta property="og:image" content="./assets/cover.jpg" />
   <title>剑阵天门 · SWORDFRONT</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1b32'/%3E%3Cpath d='M32 6l9 15-4 25h-10l-4-25z' fill='%233ef0e0'/%3E%3Cpath d='M32 6l5 15-2 25h-6l-2-25z' fill='%23ffffff' opacity='.55'/%3E%3Cpath d='M18 44h28l-4 6H22z' fill='%23ffd24a'/%3E%3Crect x='29' y='50' width='6' height='9' rx='2' fill='%23f2a922'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="./style.css?v=framing1" />
+  <link rel="stylesheet" href="./style.css?v=perf1" />
+  <link rel="preload" as="image" href="./assets/cover.jpg" fetchpriority="high" />
   <script type="importmap">
     {
       "imports": {
@@ -19,6 +20,15 @@
       }
     }
   </script>
+  <!-- Fetch the engine and its dependencies together, without waiting for import discovery. -->
+  <link rel="modulepreload" href="./vendor/three.core.js" />
+  <link rel="modulepreload" href="./vendor/three.module.js" />
+  <link rel="modulepreload" href="./js/game.js?v=perf1" />
+  <link rel="modulepreload" href="./js/models3d.js?v=perf1" />
+  <link rel="modulepreload" href="./js/catalog.js" />
+  <link rel="modulepreload" href="./js/audio.js" />
+  <link rel="modulepreload" href="./js/leaderboard.js" />
+  <link rel="modulepreload" href="./js/poster.js" />
 </head>
 <body>
   <!-- Inline SVG Sprite Sheet (Zero Emojis) -->
@@ -67,8 +77,8 @@
   <main id="app" data-screen="entry">
     <!-- Layer 1: Cover Hangar Backdrop + Atmospheric Spirit Particles -->
     <div id="hangar" aria-hidden="true">
-      <img id="coverImg" src="./assets/cover.jpg" alt="" />
-      <img id="skyVistaImg" src="./assets/sky_vista.jpg" alt="" style="display:none" />
+      <img id="coverImg" src="./assets/cover.jpg" fetchpriority="high" alt="" />
+      <img id="skyVistaImg" src="./assets/sky_vista.jpg" fetchpriority="low" alt="" style="display:none" />
       <div class="hangar-scrim"></div>
       <div id="cinders"></div>
     </div>
@@ -84,7 +94,7 @@
       <header class="entry-top">
         <div class="profile-pill chamfer-sm">
           <div class="profile-avatar">
-            <img id="profileThumb" src="./assets/emblem.jpg" alt="剑主" />
+            <img id="profileThumb" src="./assets/thumbs/commander.webp" alt="剑主" />
           </div>
           <div class="profile-meta">
             <label class="nick-row" for="nickInput">
@@ -150,14 +160,14 @@
 
           <div class="sub-cards">
             <button id="btnRecords" class="nav-card chamfer-md" type="button">
-              <img id="thumbRecords" class="nav-thumb" src="./assets/emblem.jpg" alt="" />
+              <img id="thumbRecords" class="nav-thumb" src="./assets/thumbs/qingming.webp" alt="" />
               <div class="nav-card-copy">
                 <span class="nav-card-title">斩妖记录</span>
                 <span id="recordsSubText" class="nav-card-sub">最高 0 分</span>
               </div>
             </button>
             <button id="btnUpgrades" class="nav-card chamfer-md" type="button">
-              <img id="thumbUpgrades" class="nav-thumb" src="./assets/emblem.jpg" alt="" />
+              <img id="thumbUpgrades" class="nav-thumb" src="./assets/thumbs/art_ta.webp" alt="" />
               <div class="nav-card-copy">
                 <span class="nav-card-title">宗门强化</span>
                 <span id="upgradesSubText" class="nav-card-sub">永久剑诀加成</span>
@@ -199,7 +209,7 @@
         <div class="hud-left">
           <div id="cmdPlate" class="cmd-plate minimal-plate chamfer-sm">
             <div class="cmd-avatar">
-              <img id="hudCmdThumb" src="./assets/emblem.jpg" alt="" />
+              <img id="hudCmdThumb" src="./assets/thumbs/commander.webp" alt="" />
             </div>
             <div class="cmd-bars">
               <div class="hp-track">
@@ -660,6 +670,6 @@
     </div>
   </main>
 
-  <script type="module" src="./js/game.js?v=framing1"></script>
+  <script type="module" src="./js/game.js?v=perf1"></script>
 </body>
 </html>

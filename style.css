@@ -135,6 +135,10 @@ button {
   animation: floatCinder linear infinite;
 }
 
+#app[data-screen="match"] .cinder {
+  animation-play-state: paused;
+}
+
 @keyframes floatCinder {
   0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0; }
   18% { opacity: 0.85; }
@@ -607,7 +611,9 @@ button:focus-visible {
 /* Right-Hand Leaderboard Panel */
 .rank-panel {
   width: 304px;
-  max-height: min(520px, 76vh);
+  /* Keep the entry controls anchored while local and live rankings arrive. */
+  height: 332px;
+  max-height: 76vh;
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, rgba(11, 28, 52, 0.93), rgba(7, 19, 36, 0.95));
@@ -652,6 +658,16 @@ button:focus-visible {
   padding: 4px 10px;
   overflow-y: auto;
   flex: 1;
+}
+
+#entryRankList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(max-content, 1fr);
+}
+
+#entryRankList .rank-empty-row {
+  align-self: center;
 }
 
 .rank-row {
@@ -2805,7 +2821,7 @@ button:focus-visible {
   }
   .rank-panel {
     width: clamp(232px, 37vw, 286px);
-    max-height: min(490px, 76vh);
+    height: 300px;
     flex-shrink: 0;
   }
   .rank-head {
@@ -2939,7 +2955,8 @@ button:focus-visible {
   }
   .rank-panel {
     width: min(392px, 94vw);
-    max-height: 290px;
+    height: clamp(195px, calc(100vh - 490px), 265px);
+    max-height: none;
   }
   .hud-top {
     grid-template-columns: minmax(0, 1fr) auto;
